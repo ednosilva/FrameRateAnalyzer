@@ -1,6 +1,6 @@
-﻿//namespace FrameRateAnalizer.Site.Components.Pages
+﻿//namespace FrameRateAnalyzer.Site.Components.Pages
 //{
-//    public class AverageFramerateModel
+//    public class AverageFrameRateModel
 //    {
 //        public string Key { get; set; }
 //        public decimal GrossValue { get; set; }

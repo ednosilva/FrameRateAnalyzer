@@ -1,8 +1,8 @@
-namespace FramerateAnalyzer.Domain;
+namespace FrameRateAnalyzer.Domain;
 
 public record FrameRateStats
 {
-    private double? aggregatedFramerate;
+    private double? aggregatedFrameRate;
 
     public FrameRateStats(double average, double tenPercentLowAverage, double onePercentLowAverage,
         double zeroPointOnePercentLowAverage)
@@ -30,7 +30,7 @@ public record FrameRateStats
     {
         get
         {
-            if (!aggregatedFramerate.HasValue)
+            if (!aggregatedFrameRate.HasValue)
             {
                 List<double> valuesToAggregate =
                 [
@@ -38,11 +38,6 @@ public record FrameRateStats
                     Average,
                     Average,
                     Average,
-                    Average,
-                    Average,
-                    Average,
-                    Average,
-                    TenPercentLowAverage,
                     TenPercentLowAverage,
                     TenPercentLowAverage,
                     TenPercentLowAverage,
@@ -51,10 +46,10 @@ public record FrameRateStats
                     ZeroPointOnePercentLowAverage
                 ];
 
-                aggregatedFramerate = Statistics.GeometricMean(valuesToAggregate);
+                aggregatedFrameRate = Statistics.GeometricMean(valuesToAggregate);
             }
 
-            return aggregatedFramerate.Value;
+            return aggregatedFrameRate.Value;
         }
     }
 

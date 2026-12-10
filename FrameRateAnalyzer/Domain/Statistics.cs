@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace FramerateAnalyzer.Domain
+namespace FrameRateAnalyzer.Domain
 {
     public static class Statistics
     {

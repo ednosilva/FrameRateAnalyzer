@@ -1,4 +1,4 @@
-﻿namespace FramerateAnalyzer.Domain
+﻿namespace FrameRateAnalyzer.Domain
 {
     public interface IFrameRateBenchmarkResult
     {

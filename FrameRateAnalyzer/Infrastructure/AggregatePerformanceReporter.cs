@@ -1,6 +1,6 @@
-﻿using FramerateAnalyzer.Domain;
+﻿using FrameRateAnalyzer.Domain;
 
-namespace FrameRateAnalizer.Infrastructure
+namespace FrameRateAnalyzer.Infrastructure
 {
     public class AggregatePerformanceReporter
     {
@@ -26,7 +26,26 @@ namespace FrameRateAnalizer.Infrastructure
             header += $"1% Low Avg Geomean{delimiter}";
             header += $"0.1% Low Avg Geomean{delimiter}";
 
-            bool firstModel = true;
+            // As colunas por jogo vêm da lista de testes, e cada grupo é lido por teste, e não pela
+            // posição das capturas, para um grupo sem algum jogo não deslocar os números de coluna.
+            IList<FrameRateCapture> gameContextCaptures = captureGroups
+                .SelectMany(g => g.Captures)
+                .DistinctBy(c => c.GameContext)
+                .OrderBy(c => c.GameContext)
+                .ToList();
+
+            foreach (FrameRateCapture capture in gameContextCaptures)
+            {
+                string gameContext = $"{capture.CaptureDetails} {capture.GameName}";
+
+                if (!string.IsNullOrWhiteSpace(capture.Resolution))
+                    gameContext += $" ({capture.Resolution})";
+
+                header += $"{gameContext} Avg{delimiter}";
+                header += $"{gameContext} 10% Low Avg{delimiter}";
+                header += $"{gameContext} 1% Low Avg{delimiter}";
+                header += $"{gameContext} 0.1% Low Avg{delimiter}";
+            }
 
             foreach (var group in captureGroups)
             {
@@ -44,16 +63,15 @@ namespace FrameRateAnalizer.Infrastructure
                 row += $"{group.Stats.OnePercentLowAverage:N1}{delimiter}";
                 row += $"{group.Stats.ZeroPointOnePercentLowAverage:N1}{delimiter}";
 
-                foreach (FramerateCapture capture in group.Captures)
+                foreach (FrameRateCapture gameContextCapture in gameContextCaptures)
                 {
-                    if (firstModel)
-                    {
-                        string gameContext = $"{capture.CaptureDetails} {capture.GameName}";
+                    FrameRateCapture? capture = group.Captures
+                        .FirstOrDefault(c => c.GameContext == gameContextCapture.GameContext);
 
-                        header += $"{gameContext} Avg{delimiter}";
-                        header += $"{gameContext} 10% Low Avg{delimiter}";
-                        header += $"{gameContext} 1% Low Avg{delimiter}";
-                        header += $"{gameContext} 0.1% Low Avg{delimiter}";
+                    if (capture == null)
+                    {
+                        row += $"{delimiter}{delimiter}{delimiter}{delimiter}";
+                        continue;
                     }
 
                     row += $"{capture.Stats.Average:N1}{delimiter}";
@@ -62,7 +80,6 @@ namespace FrameRateAnalizer.Infrastructure
                     row += $"{capture.Stats.ZeroPointOnePercentLowAverage:N1}{delimiter}";
                 }
 
-                firstModel = false;
                 resultRows.Add(row);
             }
 

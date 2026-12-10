@@ -1,13 +1,11 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.0.11205.157 d18.0
+VisualStudioVersion = 18.0.11205.157
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FrameRateAnalyzer", "FrameRateAnalyzer\FrameRateAnalyzer.csproj", "{09D14C75-F68A-EB0E-A10D-5CB46EEB74C1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FrameRateAnalizer.Desktop", "FrameRateAnalizer.Dektop\FrameRateAnalizer.Desktop.csproj", "{1E03B1AA-11EB-80CA-CD76-CBAC115831B1}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FrameRateAnalizer.Website", "FrameRateAnalizer.Website\FrameRateAnalizer.Website.csproj", "{E7F16A0E-4098-E54A-416D-A514E7027C73}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FrameRateAnalyzer.Website", "FrameRateAnalyzer.Website\FrameRateAnalyzer.Website.csproj", "{E7F16A0E-4098-E54A-416D-A514E7027C73}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -19,10 +17,6 @@ Global
 		{09D14C75-F68A-EB0E-A10D-5CB46EEB74C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{09D14C75-F68A-EB0E-A10D-5CB46EEB74C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{09D14C75-F68A-EB0E-A10D-5CB46EEB74C1}.Release|Any CPU.Build.0 = Release|Any CPU
-		{1E03B1AA-11EB-80CA-CD76-CBAC115831B1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{1E03B1AA-11EB-80CA-CD76-CBAC115831B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{1E03B1AA-11EB-80CA-CD76-CBAC115831B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{1E03B1AA-11EB-80CA-CD76-CBAC115831B1}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E7F16A0E-4098-E54A-416D-A514E7027C73}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E7F16A0E-4098-E54A-416D-A514E7027C73}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E7F16A0E-4098-E54A-416D-A514E7027C73}.Release|Any CPU.ActiveCfg = Release|Any CPU

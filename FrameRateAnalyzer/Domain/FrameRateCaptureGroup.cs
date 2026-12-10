@@ -1,8 +1,8 @@
-namespace FramerateAnalyzer.Domain;
+namespace FrameRateAnalyzer.Domain;
 
 public class FrameRateCaptureGroup : IFrameRateBenchmarkResult
 {
-    public FrameRateCaptureGroup(IList<FramerateCapture> captures)
+    public FrameRateCaptureGroup(IList<FrameRateCapture> captures)
     {
         ArgumentNullException.ThrowIfNull(captures, nameof(captures));
 
@@ -14,7 +14,7 @@ public class FrameRateCaptureGroup : IFrameRateBenchmarkResult
             throw new ArgumentOutOfRangeException(nameof(captures));
         }
 
-        FramerateCapture firstCapture = captures.First();
+        FrameRateCapture firstCapture = captures.First();
 
         Cpu = firstCapture.Cpu;
         Gpu = firstCapture.Gpu;
@@ -54,7 +54,7 @@ public class FrameRateCaptureGroup : IFrameRateBenchmarkResult
 
     public string Memory { get; }
 
-    public IList<FramerateCapture> Captures { get; }
+    public IList<FrameRateCapture> Captures { get; }
 
     public FrameRateStats Stats { get; private set; }
 

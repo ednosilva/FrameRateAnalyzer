@@ -1,4 +1,4 @@
-using FrameRateAnalizer.Website;
+using FrameRateAnalyzer.Website;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using MudBlazor.Services;

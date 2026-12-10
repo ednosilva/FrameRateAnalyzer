@@ -1,4 +1,4 @@
-﻿namespace FramerateAnalyzer.Domain;
+﻿namespace FrameRateAnalyzer.Domain;
 
 public record FrameCaptureRun
 {
@@ -25,15 +25,15 @@ public record FrameCaptureRun
         var sortedFrameTimes = new List<double>(FrameTimes);
         sortedFrameTimes.Sort((a, b) => b.CompareTo(a));
 
-        double average = GetFramerateLowAverage(sortedFrameTimes, 1.0);
-        double tenPercentLowAverage = GetFramerateLowAverage(sortedFrameTimes, 0.1);
-        double onePercentLowAverage = GetFramerateLowAverage(sortedFrameTimes, 0.01);
-        double zeroPointOnePercentLowAverage = GetFramerateLowAverage(sortedFrameTimes, 0.001);
+        double average = GetFrameRateLowAverage(sortedFrameTimes, 1.0);
+        double tenPercentLowAverage = GetFrameRateLowAverage(sortedFrameTimes, 0.1);
+        double onePercentLowAverage = GetFrameRateLowAverage(sortedFrameTimes, 0.01);
+        double zeroPointOnePercentLowAverage = GetFrameRateLowAverage(sortedFrameTimes, 0.001);
 
         Stats = new FrameRateStats(average, tenPercentLowAverage, onePercentLowAverage, zeroPointOnePercentLowAverage);
     }
 
-    private static double GetFramerateLowAverage(List<double> sortedFrameTimes, double frameCountFactor)
+    private static double GetFrameRateLowAverage(List<double> sortedFrameTimes, double frameCountFactor)
     {
         int frameCount = (int)Math.Round(sortedFrameTimes.Count * frameCountFactor);
 

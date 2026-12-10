@@ -1,5 +1,5 @@
 ﻿@using ApexCharts
-@using FramerateAnalyzer.Domain
+@using FrameRateAnalyzer.Domain
 
 @if (BenchmarkResults != null && options != null)
 {
@@ -64,7 +64,7 @@
                     },
                     Show = false
                 },
-                Categories = BenchmarkResults.Select(g => string.Join('\n', g.BenchmarkedParts)).ToList()
+                Categories = BenchmarkResults.Select(g => g.BenchmarkedParts).ToList()
             },
             Yaxis = new List<YAxis> { 
                 new YAxis

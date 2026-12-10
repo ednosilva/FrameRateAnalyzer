@@ -1,5 +1,5 @@
 ﻿@using ApexCharts
-@using FramerateAnalyzer.Domain
+@using FrameRateAnalyzer.Domain
 @using System.Threading.Tasks
 
 <ApexChart @ref="chart"
@@ -123,7 +123,7 @@
             {
                 referenceBenchmarkResults = newReferenceFrameRateBenchmarkResult;
 
-                options.Xaxis.Max = GetMaxY();
+                options.Yaxis[0].Max = GetMaxY();
 
                 await chart.RenderAsync();
             }

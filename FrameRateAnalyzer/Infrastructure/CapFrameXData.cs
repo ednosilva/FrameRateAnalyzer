@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace FramerateAnalyzer.Infrastructure
+namespace FrameRateAnalyzer.Infrastructure
 {
     public class CapFrameXData
     {

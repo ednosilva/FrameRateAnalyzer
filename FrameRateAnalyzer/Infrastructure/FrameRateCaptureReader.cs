@@ -1,15 +1,14 @@
-using FramerateAnalyzer.Domain;
+using FrameRateAnalyzer.Domain;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
-namespace FramerateAnalyzer.Infrastructure
+namespace FrameRateAnalyzer.Infrastructure
 {
-    public class FramerateCaptureReader
+    public class FrameRateCaptureReader
     {
         private JsonSerializerOptions jsonOptions;
         
-        public FramerateCaptureReader()
+        public FrameRateCaptureReader()
         {
             jsonOptions = new JsonSerializerOptions
             {
@@ -23,16 +22,14 @@ namespace FramerateAnalyzer.Infrastructure
         /// </summary>
         public async Task<CapFrameXData> ReadFile(Stream stream, string fileName)
         {
+            CapFrameXData? data;
+
             try
             {
                 if (stream.CanSeek)
                     stream.Position = 0;
 
-                CapFrameXData data = await JsonSerializer.DeserializeAsync<CapFrameXData>(stream, jsonOptions);
-
-                data.FileName = fileName;
-
-                return data;
+                data = await JsonSerializer.DeserializeAsync<CapFrameXData>(stream, jsonOptions);
             }
             catch (JsonException ex)
             {
@@ -42,26 +39,28 @@ namespace FramerateAnalyzer.Infrastructure
             {
                 throw new InvalidOperationException($"Erro ao ler arquivo {fileName}: {ex.Message}");
             }
-        }
-        
-        /// <summary>
-        /// Lê todos os arquivos JSON de um diretório e até 2 subdiretórios
-        /// </summary>
-        public async Task<List<CapFrameXData>> ReadDirectory(List<Stream> streams, IProgress<string> progress = null)
-        {
-            var allData = new List<CapFrameXData>();
 
-            if (streams == null || !streams.Any())
-                throw new ArgumentException(
-                    "Nenhum arquivo foi informado.",
-                    nameof(streams));
+            if (data?.Info == null)
+                throw new InvalidOperationException($"O arquivo {fileName} não parece ser uma captura do CapFrameX.");
 
-            return allData;
+            if (data.Runs == null || !data.Runs.Any(IsValidRun))
+                throw new InvalidOperationException($"O arquivo {fileName} não tem nenhuma run com frametimes.");
+
+            data.FileName = fileName;
+
+            return data;
         }
 
-        public List<FramerateCapture> GetFramerateCaptures(IList<CapFrameXData> capFrameXData)
+        private static bool IsValidRun(CaptureRun? run)
         {
-            var captures = new List<FramerateCapture>();
+            return run != null &&
+                !string.IsNullOrWhiteSpace(run.Hash) &&
+                run.CaptureData?.MsBetweenPresents is { Count: > 0 };
+        }
+
+        public List<FrameRateCapture> GetFrameRateCaptures(IList<CapFrameXData> capFrameXData)
+        {
+            var captures = new List<FrameRateCapture>();
 
             var groupedCaptures = capFrameXData
                 .GroupBy(c => new
@@ -76,12 +75,12 @@ namespace FramerateAnalyzer.Infrastructure
 
             foreach (var sameSettingsCaptures in groupedCaptures)
             {
-                string cpu = sameSettingsCaptures.Key.Processor
+                string cpu = sameSettingsCaptures.Key.Processor?
                     .Replace("AMD", string.Empty)
                     .Replace("Intel", string.Empty)
                     .Trim() ?? "Unknown";
 
-                string gpu = sameSettingsCaptures.Key.GPU
+                string gpu = sameSettingsCaptures.Key.GPU?
                     .Replace("NVIDIA", string.Empty)
                     .Replace("NVidia", string.Empty)
                     .Replace("GeForce", string.Empty)
@@ -89,28 +88,35 @@ namespace FramerateAnalyzer.Infrastructure
                     .Replace("Radeon", string.Empty)
                     .Trim() ?? "Unknown";
 
-                string memory = sameSettingsCaptures.Key.SystemRam.Trim() ?? "Unknown";
+                string memory = sameSettingsCaptures.Key.SystemRam?.Trim() ?? "Unknown";
 
-                string gameName = sameSettingsCaptures.Key.GameName.Trim() ?? "Unknown";
+                string gameName = sameSettingsCaptures.Key.GameName?.Trim() ?? "Unknown";
 
-                string captureDetails = sameSettingsCaptures.Key.Comment.Trim() ?? "Unknown";
+                string captureDetails = sameSettingsCaptures.Key.Comment?.Trim() ?? "Unknown";
+
+                string resolution = sameSettingsCaptures.Key.ResolutionInfo?.Trim() ?? string.Empty;
 
                 var gameAndSettingsCaptureData = sameSettingsCaptures.ToList();
 
                 IList<FrameCaptureRun> runs = gameAndSettingsCaptureData
                     .SelectMany(data => data.Runs ?? [])
+                    .Where(IsValidRun)
                     .Select(r => new FrameCaptureRun(r.Hash, r.CaptureData.MsBetweenPresents))
                     .ToList();
 
                 var creationDate = gameAndSettingsCaptureData.OrderBy(d => d.Info.CreationDate).Last().Info.CreationDate;
 
-                var capture = new FramerateCapture(cpu, gpu, memory, gameName, captureDetails, runs, creationDate);
+                if (!runs.Any())
+                    continue;
+
+                var capture = new FrameRateCapture(cpu, gpu, memory, gameName, captureDetails, resolution, runs,
+                    creationDate);
 
                 captures.Add(capture);
             }
-            
+
             return captures
-                .OrderBy(c => $"{c.GameName} {c.CaptureDetails}")
+                .OrderBy(c => c.GameContext)
                 .ThenByDescending(c => c.Stats.AggregatedFrameRate)
                 .ToList();
         }
