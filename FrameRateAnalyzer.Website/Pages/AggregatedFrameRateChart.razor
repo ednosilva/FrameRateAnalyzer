@@ -1,58 +1,61 @@
 ﻿@using ApexCharts
 @using FrameRateAnalyzer.Domain
 
-@if (BenchmarkResults != null && options != null)
-{
-    <ApexChart TItem="FrameRateCaptureGroup" Title="@Title" Options=options OnClick="PointSelected">
+@* FPS agregado de cada hardware, uma série por conjunto de pesos. *@
+<ApexChart TItem="FrameRateBenchmarkResult" Title="@Title" Options=options>
+    @foreach (AggregatedFrameRateWeights weights in Weights)
+    {
         <ApexPointSeries TItem="FrameRateBenchmarkResult"
                          Items="BenchmarkResults"
-                         Name="Aggregated Frame Rate"
+                         Name="@weights.Name"
                          SeriesType="SeriesType.Bar"
                          XValue="@(e => e.BenchmarkedParts)"
-                         YAggregate="@(e => (decimal)e.Sum(g => g.Stats.AggregatedFrameRate))"
+                         YAggregate="@(e => (decimal)e.Sum(g => g.Stats.AggregatedFrameRate(weights)))"
                          ShowDataLabels />
-    </ApexChart>
-}
+    }
+</ApexChart>
 
 @code {
     [Parameter]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
-    [Parameter]
-    public IList<FrameRateBenchmarkResult>? BenchmarkResults { get; set; }
+    [Parameter, EditorRequired]
+    public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
 
-    private ApexChartOptions<FrameRateCaptureGroup>? options;
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AggregatedFrameRateWeights> Weights { get; set; } = [AggregatedFrameRateWeights.AllStats];
+
+    private ApexChartOptions<FrameRateBenchmarkResult> options = new();
 
     protected override void OnInitialized()
     {
-        if (BenchmarkResults == null)
-            return;
-
-        options = new ApexChartOptions<FrameRateCaptureGroup>
+        options = new ApexChartOptions<FrameRateBenchmarkResult>
         {
+            Title = new Title
+            {
+                Align = ApexCharts.Align.Center
+            },
             Chart = new Chart
             {
                 Stacked = false,
-                StackType = StackType.Normal,
                 Toolbar = new Toolbar
                 {
                     Show = false
                 },
-                //Height = CaptureGroups.Count * 80 + 100
+                Height = BenchmarkResults.Count * (Weights.Count > 1 ? 120 : 100) + 100
             },
             PlotOptions = new PlotOptions
             {
                 Bar = new PlotOptionsBar
                 {
                     Horizontal = true,
-                    BarHeight = "40%",
+                    BarHeight = Weights.Count > 1 ? "70%" : "40%",
                     DataLabels = new PlotOptionsBarDataLabels
                     {
                         Position = BarDataLabelPosition.Top
                     }
                 }
             },
-            //Theme = new Theme { Mode = Mode.Light, Palette = PaletteType.Palette8 },
             Xaxis = new XAxis
             {
                 Labels = new XAxisLabels
@@ -66,7 +69,7 @@
                 },
                 Categories = BenchmarkResults.Select(g => g.BenchmarkedParts).ToList()
             },
-            Yaxis = new List<YAxis> { 
+            Yaxis = new List<YAxis> {
                 new YAxis
                 {
                     Labels = new YAxisLabels {
@@ -74,7 +77,7 @@
                         Style = new AxisLabelStyle {
                             FontSize = "0.875rem",
                             FontWeight = 500
-                        } 
+                        }
                     },
                     DecimalsInFloat = 1
                 }
@@ -88,7 +91,7 @@
                 Formatter = "function (val) { return val.toFixed(1); }",
                 OffsetX = -25
             },
-            Colors = [Colors.Blue.Darken3],
+            Colors = [Colors.Blue.Darken3, Colors.Blue.Lighten1],
             Tooltip = new ApexCharts.Tooltip
             {
                 Enabled = false
@@ -96,10 +99,5 @@
         };
 
         base.OnInitialized();
-    }
-
-    private void PointSelected(SelectedData<FrameRateCaptureGroup> data)
-    {
-        //reference = data;
     }
 }

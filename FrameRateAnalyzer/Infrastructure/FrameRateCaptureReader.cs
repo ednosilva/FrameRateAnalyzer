@@ -117,7 +117,7 @@ namespace FrameRateAnalyzer.Infrastructure
 
             return captures
                 .OrderBy(c => c.GameContext)
-                .ThenByDescending(c => c.Stats.AggregatedFrameRate)
+                .ThenByDescending(c => c.Stats.Average)
                 .ToList();
         }
     }

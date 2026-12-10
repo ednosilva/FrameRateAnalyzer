@@ -2,41 +2,48 @@
 @using FrameRateAnalyzer.Domain
 @using System.Threading.Tasks
 
+@* Uma série por conjunto de pesos. A referência é um hardware, comum a todas as séries: cada série divide
+   o FPS agregado de cada hardware pelo FPS agregado da referência com os mesmos pesos. *@
 <ApexChart @ref="chart"
            TItem="FrameRateBenchmarkResult"
            Title="@Title"
            Options=options
            OnDataPointSelection="DataPointSelected">
-    <ApexPointSeries TItem="FrameRateBenchmarkResult"
-                     Items="BenchmarkResults"
-                     Name="Relative Performance"
-                     SeriesType="SeriesType.Bar"
-                     XValue="@(e => e.BenchmarkedParts)"
-                     YAggregate="@(e => (decimal)e.Sum(g => g.Stats.RelativePerformance(referenceBenchmarkResults.Stats).AggregatedFrameRate))"
-                     ShowDataLabels />
+    @foreach (AggregatedFrameRateWeights weights in Weights)
+    {
+        <ApexPointSeries TItem="FrameRateBenchmarkResult"
+                         Items="BenchmarkResults"
+                         Name="@weights.Name"
+                         SeriesType="SeriesType.Bar"
+                         XValue="@(e => e.BenchmarkedParts)"
+                         YAggregate="@(e => (decimal)e.Sum(g => RelativeAggregatedFrameRate(g, weights)))"
+                         ShowDataLabels />
+    }
 </ApexChart>
 
 @code {
-        [Parameter]
-        public string? Title { get; set; }
+    [Parameter]
+    public string? Title { get; set; }
 
-        [Parameter]
-        public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; }
+    [Parameter, EditorRequired]
+    public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
 
-    //IDictionary<FrameRateCaptureGroup, double> groups = new Dictionary<FrameRateCaptureGroup, double>();
+    /// <summary>
+    /// Pesos exibidos, um por série. O primeiro define a referência inicial (o hardware com o maior FPS agregado).
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AggregatedFrameRateWeights> Weights { get; set; } = [AggregatedFrameRateWeights.AllStats];
 
-    private ApexChart<FrameRateBenchmarkResult> chart;
+    private ApexChart<FrameRateBenchmarkResult>? chart;
 
-    private ApexChartOptions<FrameRateBenchmarkResult> options;
+    private ApexChartOptions<FrameRateBenchmarkResult> options = new();
 
-    private FrameRateBenchmarkResult referenceBenchmarkResults;
-
-    //decimal maxBarHeight = 1;
+    private FrameRateBenchmarkResult referenceBenchmarkResults = null!;
 
     protected override void OnInitialized()
     {
         referenceBenchmarkResults = BenchmarkResults
-            .OrderByDescending(r => r.Stats.AggregatedFrameRate)
+            .OrderByDescending(r => r.Stats.AggregatedFrameRate(Weights[0]))
             .First();
 
         options = new ApexChartOptions<FrameRateBenchmarkResult>
@@ -48,19 +55,18 @@
             Chart = new Chart
             {
                 Stacked = false,
-                StackType = StackType.Percent100,
                 Toolbar = new Toolbar
                 {
                     Show = false
                 },
-                Height = BenchmarkResults.Count * 100 + 100
+                Height = BenchmarkResults.Count * (Weights.Count > 1 ? 120 : 100) + 100
             },
             PlotOptions = new PlotOptions
             {
                 Bar = new PlotOptionsBar
                 {
                     Horizontal = true,
-                    BarHeight = "40%",
+                    BarHeight = Weights.Count > 1 ? "70%" : "40%",
                     DataLabels = new PlotOptionsBarDataLabels
                     {
                         Position = BarDataLabelPosition.Top
@@ -80,7 +86,7 @@
                 },
                 Categories = BenchmarkResults.Select(g => g.BenchmarkedParts).ToList()
             },
-            Yaxis = new List<YAxis> { 
+            Yaxis = new List<YAxis> {
                 new YAxis
                 {
                     Labels = new YAxisLabels {
@@ -88,7 +94,7 @@
                         Style = new AxisLabelStyle {
                             FontSize = "0.875rem",
                             FontWeight = 500
-                        } 
+                        }
                     },
                     DecimalsInFloat = 1,
                     Max = GetMaxY()
@@ -103,7 +109,7 @@
                 Formatter = "function (val) { return (val * 100).toFixed(1) + '%'; }",
                 OffsetX = -25
             },
-            Colors = [Colors.Blue.Darken3],
+            Colors = [Colors.Blue.Darken3, Colors.Blue.Lighten1],
             Tooltip = new ApexCharts.Tooltip
             {
                 Enabled = false
@@ -115,24 +121,29 @@
 
     public async Task DataPointSelected(SelectedData<FrameRateBenchmarkResult> selectedData)
     {
-        if (selectedData != null)
-        {
-            var newReferenceFrameRateBenchmarkResult = (FrameRateBenchmarkResult)selectedData.DataPoint.Items.First();
+        if (selectedData == null || chart == null)
+            return;
 
-            if (!referenceBenchmarkResults.Equals(newReferenceFrameRateBenchmarkResult))
-            {
-                referenceBenchmarkResults = newReferenceFrameRateBenchmarkResult;
+        var newReferenceFrameRateBenchmarkResult = (FrameRateBenchmarkResult)selectedData.DataPoint.Items.First();
 
-                options.Yaxis[0].Max = GetMaxY();
+        if (referenceBenchmarkResults.Equals(newReferenceFrameRateBenchmarkResult))
+            return;
 
-                await chart.RenderAsync();
-            }
-        }
+        referenceBenchmarkResults = newReferenceFrameRateBenchmarkResult;
+
+        options.Yaxis[0].Max = GetMaxY();
+
+        await chart.RenderAsync();
+    }
+
+    private double RelativeAggregatedFrameRate(FrameRateBenchmarkResult result, AggregatedFrameRateWeights weights)
+    {
+        return result.Stats.AggregatedFrameRate(weights) / referenceBenchmarkResults.Stats.AggregatedFrameRate(weights);
     }
 
     private double GetMaxY()
     {
-        double maxValue = BenchmarkResults.Max(r => r.Stats.RelativePerformance(referenceBenchmarkResults.Stats).AggregatedFrameRate);
+        double maxValue = Weights.Max(weights => BenchmarkResults.Max(r => RelativeAggregatedFrameRate(r, weights)));
         return Math.Ceiling((maxValue + 0.01) * 10) / 10;
     }
 }

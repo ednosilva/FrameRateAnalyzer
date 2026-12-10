@@ -6,6 +6,8 @@
 
 main {
     flex: 1;
+    /* Sem isto, o item flex não encolhe abaixo da largura do conteúdo e a página ganha rolagem lateral. */
+    min-width: 0;
 }
 
 .sidebar {

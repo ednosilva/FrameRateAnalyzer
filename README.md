@@ -12,9 +12,11 @@ A interface é um site em Blazor WebAssembly. Ele roda inteiro no navegador, ent
 - Tabela com uma linha por captura: jogo, configuração gráfica, CPU, GPU, memória, número de runs, variação entre runs e FPS (médio, 10% low, 1% low e 0,1% low). A tabela pode ser agrupada por coluna.
 - Aviso quando as runs de uma mesma captura diferem mais de 10% no FPS médio. A linha fica destacada, porque isso costuma indicar capturas de resoluções ou configurações diferentes misturadas.
 - Gráfico com as médias geométricas de cada hardware, considerando só os jogos testados em todos eles.
-- Gráfico de desempenho relativo. A referência inicial é o hardware mais rápido; clicar numa barra torna aquele hardware a referência.
+- Dois índices de desempenho, um com as quatro métricas e outro só com o FPS médio e o 1% low (veja [Índice de desempenho](#índice-de-desempenho)). Dá para usar um deles ou os dois juntos, para compará-los.
+- Gráfico com o valor de cada índice por hardware, e gráfico de desempenho relativo com uma série por índice. A referência inicial é o hardware mais rápido; clicar numa barra torna aquele hardware a referência de todas as séries.
 - Um gráfico por teste (jogo + configuração gráfica + resolução).
-- Filtros por jogo e por configuração gráfica, aplicados à tabela, aos gráficos, à média geral e ao relatório.
+- Página em duas abas: **Files**, com os arquivos carregados, e **Analysis**, com filtros, gráficos e relatório.
+- Filtros de seleção múltipla por jogo e por configuração gráfica, aplicados aos gráficos, à média geral e ao relatório.
 - Botão **Report Performance**, que copia para a área de transferência um relatório separado por `;`, pronto para colar numa planilha.
 - Arquivos inválidos (JSON quebrado, JSON que não é do CapFrameX, captura sem frametimes) são recusados com uma mensagem, e os demais arquivos da seleção são carregados normalmente.
 
@@ -41,12 +43,13 @@ Para que as comparações funcionem:
 
 ### 2. Carregar e analisar
 
-1. Abra o site e clique em **Load Capture Files**.
+1. Abra o site e, na aba **Files**, clique em **Load Capture Files**.
 2. Selecione os `.json`. Você pode clicar de novo para adicionar mais arquivos; arquivos com o nome de um já carregado são ignorados. Para recomeçar do zero, recarregue a página.
-3. Confira a tabela. Linhas destacadas têm runs inconsistentes.
-4. Veja os gráficos abaixo da tabela. Se alguns testes ficaram fora da média geral, uma notificação lista quais foram.
-5. Se quiser, use os filtros **Game** e **Graphic Settings** para comparar só um jogo ou só uma configuração (por exemplo, todos os testes em `Ultra 1440p`). A média geral e o relatório são recalculados com o que estiver filtrado.
-6. Clique em **Report Performance** para copiar o relatório.
+3. Confira a tabela, que mostra tudo o que foi carregado. Linhas destacadas têm runs inconsistentes.
+4. Abra a aba **Analysis** (ela fica desabilitada até haver capturas) para ver os gráficos. Se alguns testes ficaram fora da média geral, um aviso acima dos gráficos lista quais foram.
+5. Se quiser, use os filtros **Games** e **Graphic Settings** para comparar só alguns jogos ou configurações (por exemplo, todos os testes em `Ultra 1440p`). Os dois aceitam mais de um item; sem nada marcado, valem todos. A média geral e o relatório são recalculados com o que estiver filtrado.
+6. Escolha em **Aggregated Frame Rate** entre *All Stats Weighted Geomean*, *Avg and 1% Low Avg Geomean* ou *Both* (o padrão). A fórmula aparece embaixo do seletor. Com *Both*, os gráficos de índice e de desempenho relativo mostram as duas séries lado a lado, e o relatório traz as colunas dos dois; a ordem dos hardwares e a referência inicial seguem o *All Stats Weighted Geomean*.
+7. Clique em **Report Performance** para copiar o relatório.
 
 Os rótulos dos gráficos e do relatório mostram só as peças que variam entre as capturas. Se apenas a GPU muda, aparece só a GPU; se CPU e memória mudam, aparecem as duas.
 
@@ -57,21 +60,31 @@ Os rótulos dos gráficos e do relatório mostram só as peças que variam entre
 | **Run** | Os frametimes são ordenados do pior para o melhor. **Avg** é `1000 / média de todos os frametimes`. **X% low** é `1000 / média dos piores X% frametimes`, para 10%, 1% e 0,1%. É a média dos piores frames, não um percentil. | [FrameCaptureRun.cs](FrameRateAnalyzer/Domain/FrameCaptureRun.cs) |
 | **Captura** (jogo + configuração + resolução + hardware) | Média aritmética de cada métrica entre as runs. A variação entre runs (*Runs Spread*) é `maior Avg / menor Avg − 1`. Acima de 10%, a captura é marcada como inconsistente. | [FrameRateCapture.cs](FrameRateAnalyzer/Domain/FrameRateCapture.cs) |
 | **Hardware** (CPU + GPU + memória) | Média geométrica de cada métrica entre as capturas daquele hardware, usando só os testes feitos em todos os hardwares carregados. | [FrameRateCaptureGroup.cs](FrameRateAnalyzer/Domain/FrameRateCaptureGroup.cs), [FrameRateCaptureGroupFactory.cs](FrameRateAnalyzer/Domain/FrameRateCaptureGroupFactory.cs) |
-| **FPS agregado** | Média geométrica ponderada das quatro métricas: `(Avg⁴ · 10%low³ · 1%low² · 0,1%low¹)^(1/10)`. É usada para ordenar os resultados e para escolher a referência. | [FrameRateStats.cs](FrameRateAnalyzer/Domain/FrameRateStats.cs) |
-| **Desempenho relativo** | Razão de cada métrica em relação à referência (1,000 = igual à referência). | [FrameRateStats.cs](FrameRateAnalyzer/Domain/FrameRateStats.cs) |
+| **Índice de desempenho** | Média geométrica ponderada das métricas do hardware, com os pesos do índice escolhido (abaixo). É usado para ordenar os resultados e para escolher a referência. | [FrameRateStats.cs](FrameRateAnalyzer/Domain/FrameRateStats.cs) (`AggregatedFrameRate`), [AggregatedFrameRateWeights.cs](FrameRateAnalyzer/Domain/AggregatedFrameRateWeights.cs) |
+| **Desempenho relativo** | Razão de cada métrica em relação à referência (1,000 = igual à referência). O índice relativo é a razão entre o índice do hardware e o da referência. | [FrameRateStats.cs](FrameRateAnalyzer/Domain/FrameRateStats.cs) |
 
 A média geométrica faz cada jogo pesar o mesmo na média geral, mesmo que um rode a 300 FPS e outro a 60.
 
-Uma run com 500 frames ou menos não tem frames suficientes para o 0,1% low, que fica como `NaN`. Esse `NaN` se propaga para a média da captura e para a do hardware, então capture por tempo suficiente.
+Uma run com 500 frames ou menos não tem frames suficientes para o 0,1% low, que fica como `NaN`. Esse `NaN` se propaga para a média da captura e para a do hardware, então capture por tempo suficiente. O índice *Avg and 1% Low Avg Geomean* não usa o 0,1% low e por isso não é afetado.
+
+### Índice de desempenho
+
+| Índice | Fórmula | Quando usar |
+| --- | --- | --- |
+| **All Stats Weighted Geomean** (padrão) | `(Avg⁴ · 10%low³ · 1%low² · 0,1%low)^(1/10)` | Visão completa, com o FPS médio pesando mais e os lows mais extremos pesando menos. |
+| **Avg and 1% Low Avg Geomean** | `√(Avg · 1%low)` | Índice mais simples, com média e fluidez com o mesmo peso. Não depende do 0,1% low, que é a métrica mais ruidosa. |
+
+O cálculo é `FrameRateStats.AggregatedFrameRate(pesos)`, que usa a média geométrica ponderada de `Statistics`. Métricas com peso zero ficam fora do cálculo. Para criar outro índice, basta adicionar uma instância em `AggregatedFrameRateWeights` e incluí-la em `AggregatedFrameRateWeights.All`.
 
 ### Relatório (Report Performance)
 
-O relatório tem uma linha por hardware, ordenadas pelo FPS agregado, e a referência é o hardware mais rápido. As colunas são:
+O relatório tem uma linha por hardware, ordenadas pelo índice escolhido (com *Both*, pelo *All Stats Weighted Geomean*), e a referência é o hardware com o maior valor nesse índice. As colunas são:
 
 1. `Model`: as peças que variam entre os hardwares.
-2. `Relative Avg`, `Relative 10% Low Avg`, `Relative 1% Low Avg`, `Relative 0.1% Low Avg`: razões com 3 casas decimais.
-3. `Avg Geomean`, `10% low Avg Geomean`, `1% Low Avg Geomean`, `0.1% Low Avg Geomean`: médias geométricas em FPS.
-4. Para cada teste, quatro colunas com os FPS daquele teste. Ficam vazias se o hardware não tiver esse teste.
+2. `Relative Performance (<índice>)` e `Aggregated Frame Rate (<índice>)`, para cada índice escolhido: o índice relativo à referência (3 casas decimais) e o valor do índice em FPS.
+3. `Relative Avg`, `Relative 10% Low Avg`, `Relative 1% Low Avg`, `Relative 0.1% Low Avg`: razões com 3 casas decimais.
+4. `Avg Geomean`, `10% low Avg Geomean`, `1% Low Avg Geomean`, `0.1% Low Avg Geomean`: médias geométricas em FPS.
+5. Para cada teste, quatro colunas com os FPS daquele teste. Ficam vazias se o hardware não tiver esse teste.
 
 Os números são formatados na cultura atual, e o separador é `;`.
 
@@ -79,8 +92,8 @@ Os números são formatados na cultura atual, e o separador é `;`.
 
 | Projeto | Pasta | Descrição |
 | --- | --- | --- |
-| `FrameRateAnalyzer` | [FrameRateAnalyzer/](FrameRateAnalyzer/) | Biblioteca (.NET 9) com o domínio e a leitura dos arquivos. Não depende de interface. |
-| `FrameRateAnalyzer.Website` | [FrameRateAnalyzer.Website/](FrameRateAnalyzer.Website/) | Site em Blazor WebAssembly (.NET 9), com [MudBlazor](https://mudblazor.com/) e [Blazor-ApexCharts](https://github.com/apexcharts/Blazor-ApexCharts). |
+| `FrameRateAnalyzer` | [FrameRateAnalyzer/](FrameRateAnalyzer/) | Biblioteca (.NET 11) com o domínio e a leitura dos arquivos. Não depende de interface. |
+| `FrameRateAnalyzer.Website` | [FrameRateAnalyzer.Website/](FrameRateAnalyzer.Website/) | Site em Blazor WebAssembly (.NET 11), com [MudBlazor](https://mudblazor.com/) e [Blazor-ApexCharts](https://github.com/apexcharts/Blazor-ApexCharts). |
 
 ```text
 FrameRateAnalyzer/
@@ -89,10 +102,11 @@ FrameRateAnalyzer/
 │   ├── FrameRateCapture.cs             # runs de um teste num hardware
 │   ├── FrameRateCaptureGroup.cs        # capturas de um hardware (média geométrica)
 │   ├── FrameRateCaptureGroupFactory.cs # agrupa por hardware, acha os testes comuns, monta rótulos
-│   ├── FrameRateStats.cs               # Avg/10%/1%/0,1% low, FPS agregado e relativo
+│   ├── FrameRateStats.cs               # Avg/10%/1%/0,1% low e desempenho relativo
+│   ├── AggregatedFrameRateWeights.cs   # pesos de cada índice de desempenho
 │   ├── FrameRateBenchmarkResult.cs     # rótulo + estatísticas usados pelos gráficos
 │   ├── IFrameRateBenchmarkResult.cs
-│   └── Statistics.cs                   # média geométrica
+│   └── Statistics.cs                   # média geométrica (simples e ponderada)
 └── Infrastructure/
     ├── CapFrameXData.cs                # modelo do JSON do CapFrameX
     ├── FrameRateCaptureReader.cs       # lê o JSON e monta as capturas
@@ -100,9 +114,10 @@ FrameRateAnalyzer/
 
 FrameRateAnalyzer.Website/
 ├── Pages/
-│   ├── Home.razor                      # página única: upload, tabela, gráficos e relatório
+│   ├── Home.razor                      # página única, abas Files (upload e tabela) e Analysis (filtros, gráficos e relatório)
 │   ├── FrameRateChart.razor            # barras Avg/10%/1%/0,1% low
-│   └── RelativePerformanceChart.razor  # barras de desempenho relativo (clique muda a referência)
+│   ├── AggregatedFrameRateChart.razor  # valor de cada índice por hardware
+│   └── RelativePerformanceChart.razor  # desempenho relativo por índice (clique muda a referência)
 └── Layout/MainLayout.razor             # tema MudBlazor
 ```
 
@@ -110,7 +125,7 @@ FrameRateAnalyzer.Website/
 
 Pré-requisitos:
 
-- [.NET SDK 9](https://dotnet.microsoft.com/download) ou mais recente (os projetos usam `net9.0`). Compila em Windows, Linux ou macOS.
+- [.NET SDK 11](https://dotnet.microsoft.com/download) ou mais recente (os projetos usam `net11.0`). Compila em Windows, Linux ou macOS.
 
 Compilar tudo:
 

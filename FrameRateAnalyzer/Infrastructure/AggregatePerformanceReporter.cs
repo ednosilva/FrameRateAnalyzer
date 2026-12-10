@@ -6,15 +6,28 @@ namespace FrameRateAnalyzer.Infrastructure
     {
         public string ReportPerformance(IList<FrameRateCaptureGroup> captureGroups,
             FrameRateCaptureGroup referenceCaptureGroup,
-            Func<IFrameRateBenchmarkResult, IList<string>> benchmarkedPartsSelector, string delimiter)
+            Func<IFrameRateBenchmarkResult, IList<string>> benchmarkedPartsSelector,
+            IReadOnlyList<AggregatedFrameRateWeights> aggregationWeights, string delimiter)
         {
+            ArgumentNullException.ThrowIfNull(aggregationWeights, nameof(aggregationWeights));
+
+            if (!aggregationWeights.Any())
+                throw new ArgumentOutOfRangeException(nameof(aggregationWeights));
+
+            // As linhas seguem os primeiros pesos; os demais entram só como colunas, para comparação.
             captureGroups = captureGroups
-                .OrderByDescending(p => p.Stats.AggregatedFrameRate)
+                .OrderByDescending(p => p.Stats.AggregatedFrameRate(aggregationWeights[0]))
                 .ToList();
 
             var resultRows = new List<string>();
 
             string header = $"Model{delimiter}";
+
+            foreach (AggregatedFrameRateWeights weights in aggregationWeights)
+            {
+                header += $"Relative Performance ({weights.Name}){delimiter}";
+                header += $"Aggregated Frame Rate ({weights.Name}){delimiter}";
+            }
 
             header += $"Relative Avg{delimiter}";
             header += $"Relative 10% Low Avg{delimiter}";
@@ -52,6 +65,15 @@ namespace FrameRateAnalyzer.Infrastructure
                 var relativePerformance = group.Stats.RelativePerformance(referenceCaptureGroup.Stats);
 
                 string row = $"{string.Join(' ', benchmarkedPartsSelector(group))}{delimiter}";
+
+                foreach (AggregatedFrameRateWeights weights in aggregationWeights)
+                {
+                    double aggregated = group.Stats.AggregatedFrameRate(weights);
+                    double referenceAggregated = referenceCaptureGroup.Stats.AggregatedFrameRate(weights);
+
+                    row += $"{aggregated / referenceAggregated:N3}{delimiter}";
+                    row += $"{aggregated:N1}{delimiter}";
+                }
 
                 row += $"{relativePerformance.Average:N3}{delimiter}";
                 row += $"{relativePerformance.TenPercentLowAverage:N3}{delimiter}";
