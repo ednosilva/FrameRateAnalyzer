@@ -1,0 +1,66 @@
+@* Dados do sistema dos arquivos de uma captura, mostrados ao expandir a linha na aba Files. As colunas em que
+   os arquivos discordam ficam destacadas: driver ou configuração diferentes costumam explicar runs inconsistentes. *@
+<MudSimpleTable Dense Bordered Style="overflow-x: auto;">
+    <thead>
+        <tr>
+            @foreach (InfoColumn column in Columns)
+            {
+                <th style="@HighlightStyle(column)">@column.Title</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (CapFrameXData file in Files)
+        {
+            <tr>
+                @foreach (InfoColumn column in Columns)
+                {
+                    <td style="@HighlightStyle(column)">@(column.Value(file) ?? "—")</td>
+                }
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@if (differingColumns.Any())
+{
+    <MudText Typo="Typo.caption" Class="mt-1">
+        Highlighted columns differ between the files of this capture.
+    </MudText>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IList<CapFrameXData> Files { get; set; } = [];
+
+    private sealed record InfoColumn(string Title, Func<CapFrameXData, string?> Value, bool Compare = true);
+
+    private static readonly IReadOnlyList<InfoColumn> Columns =
+    [
+        new("File", f => f.FileName, Compare: false),
+        new("Date", f => f.Info?.CreationDate.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Compare: false),
+        new("Runs", f => FrameRateCaptureReader.GetRunHashes(f).Count().ToString(CultureInfo.InvariantCulture), Compare: false),
+        new("Motherboard", f => f.Info?.Motherboard),
+        new("OS", f => f.Info?.OS),
+        new("GPU Driver", f => f.Info?.GPUDriverVersion ?? f.Info?.DriverPackage ?? f.Info?.BaseDriverVersion),
+        new("API", f => f.Info?.ApiInfo),
+        new("ReBAR", f => f.Info?.ResizableBar),
+        new("HAGS", f => f.Info?.HAGS),
+        new("Game Mode", f => f.Info?.WinGameMode),
+        new("Presentation Mode", f => f.Info?.PresentationMode),
+        new("Resolution", f => f.Info?.ResolutionInfo),
+        new("CapFrameX", f => f.Info?.AppVersion)
+    ];
+
+    private ISet<InfoColumn> differingColumns = new HashSet<InfoColumn>();
+
+    protected override void OnParametersSet()
+    {
+        differingColumns = Columns
+            .Where(c => c.Compare && Files.Select(c.Value).Distinct().Count() > 1)
+            .ToHashSet();
+    }
+
+    private string HighlightStyle(InfoColumn column) =>
+        differingColumns.Contains(column) ? WarningHighlight.Background : string.Empty;
+}

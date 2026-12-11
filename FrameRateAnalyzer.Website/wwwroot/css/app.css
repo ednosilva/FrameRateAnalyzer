@@ -100,6 +100,22 @@ a, .btn-link {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
+/* Tela de carregamento no tema escuro do sistema, antes de o MudBlazor aplicar o tema (evita o clarão branco). */
+@media (prefers-color-scheme: dark) {
+    html:has(.loading-progress) {
+        background-color: #32333d;
+        color: rgba(255, 255, 255, 0.7);
+    }
+
+    .loading-progress circle {
+        stroke: #4a4b55;
+    }
+
+        .loading-progress circle:last-child {
+            stroke: #42a5f5;
+        }
+}
+
 code {
     color: #c02d76;
 }

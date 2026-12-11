@@ -29,6 +29,19 @@
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js?v=1"></script>
+    <script>
+        // Baixa um texto como arquivo (exportação CSV). Chamado por Components/Download.cs.
+        window.downloadFile = (fileName, contentType, content) => {
+            const url = URL.createObjectURL(new Blob([content], { type: contentType }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+    </script>
 </body>
 
 </html>

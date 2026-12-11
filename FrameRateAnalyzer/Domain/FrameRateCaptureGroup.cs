@@ -32,21 +32,29 @@ public class FrameRateCaptureGroup : IFrameRateBenchmarkResult
             zeroPointOnePercentLowAverageGeoMean);
     }
 
-    //public FrameRateStats RelativePerformance(FrameRateCaptureGroup reference)
-    //{
-    //    ArgumentNullException.ThrowIfNull(reference, nameof(reference));
+    /// <summary>
+    /// FPS agregado de cada teste deste hardware dividido pelo da referência no mesmo teste, por <see cref="FrameRateCapture.GameContext"/>.
+    /// Fica NaN quando a referência não tem o teste ou quando algum dos dois não tem a métrica (por exemplo, 0,1% low
+    /// de runs curtas). Sem NaN, a média geométrica destes valores é igual à razão entre os FPS agregados dos grupos.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> RelativeAggregatedFrameRateByGame(FrameRateCaptureGroup reference,
+        AggregatedFrameRateWeights weights)
+    {
+        ArgumentNullException.ThrowIfNull(reference, nameof(reference));
+        ArgumentNullException.ThrowIfNull(weights, nameof(weights));
 
-    //    double average = Stats.Average / reference.Stats.Average;
+        Dictionary<string, FrameRateCapture> referenceCaptures = reference.Captures
+            .DistinctBy(c => c.GameContext)
+            .ToDictionary(c => c.GameContext);
 
-    //    double tenPercentLowAverage = Stats.TenPercentLowAverage / reference.Stats.TenPercentLowAverage;
-
-    //    double onePercentLowAverage = Stats.OnePercentLowAverage / reference.Stats.OnePercentLowAverage;
-
-    //    double zeroPointOnePercentLowAverage = Stats.ZeroPointOnePercentLowAverage /
-    //        reference.Stats.ZeroPointOnePercentLowAverage;
-
-    //    return new FrameRateStats(average, tenPercentLowAverage, onePercentLowAverage, zeroPointOnePercentLowAverage);
-    //}
+        return Captures
+            .DistinctBy(c => c.GameContext)
+            .ToDictionary(
+                c => c.GameContext,
+                c => referenceCaptures.TryGetValue(c.GameContext, out FrameRateCapture? referenceCapture)
+                    ? c.Stats.AggregatedFrameRate(weights) / referenceCapture.Stats.AggregatedFrameRate(weights)
+                    : double.NaN);
+    }
 
     public string Cpu { get; }
 
@@ -56,7 +64,7 @@ public class FrameRateCaptureGroup : IFrameRateBenchmarkResult
 
     public IList<FrameRateCapture> Captures { get; }
 
-    public FrameRateStats Stats { get; private set; }
+    public FrameRateStats Stats { get; }
 
     public override string ToString()
     {

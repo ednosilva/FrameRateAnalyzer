@@ -1,430 +1,60 @@
 ﻿@page "/"
-
-@using FrameRateAnalyzer.Domain
-@using FrameRateAnalyzer.Infrastructure
-@using MudBlazor
-@using System.Text.Json
-@using System.Globalization
-
-@inject IJSRuntime JS
-@inject ISnackbar Snackbar
+@implements IDisposable
+@inject CaptureSession Session
+@inject ThemeState Theme
 
 <PageTitle>Home</PageTitle>
 
+@* O estado (arquivos, filtros, resultados) fica em CaptureSession; cada aba é um componente. O MudTabs só
+   renderiza a aba visível, então os gráficos são recriados ao voltar para Analysis, o que evita que o ApexCharts
+   seja desenhado com largura zero numa aba escondida. *@
 <MudContainer MaxWidth="MaxWidth.ExtraLarge">
-    <MudTabs Elevation="0" Outlined Rounded ApplyEffectsToContainer Class="mt-2" TabPanelsClass="pa-2">
-        <MudTabPanel Text="Files" Icon="@Icons.Material.Filled.FolderOpen">
-            <MudDataGrid T="FrameRateCapture" Items="@AllCaptures" RowClick="@RowClicked" Height="calc(100vh - 220px)" Style="table-layout: fixed;"
-                         RowStyleFunc="@((c, _) => c.HasInconsistentRuns ? "background-color: var(--mud-palette-warning-lighten);" : string.Empty)"
-                         Loading="loading" Dense Hover FixedHeader Groupable>
-                <ToolBarContent>
-                    <MudFileUpload T="IReadOnlyList<IBrowserFile>"
-                                   Accept=".json"
-                                   FilesChanged="UploadFiles"
-                                   MaximumFileCount="100">
-                        <CustomContent Context="upload">
-                            <MudButton Variant="Variant.Filled"
-                                       Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.CloudUpload"
-                                       OnClick="@upload.OpenFilePickerAsync"
-                                       Style="width:240px">
-                                Load Capture Files
-                            </MudButton>
-                        </CustomContent>
-                        @* Os arquivos carregados já aparecem na tabela; sem isto, o MudBlazor 9 lista cada um num chip. *@
-                        <SelectedTemplate Context="selected"></SelectedTemplate>
-                    </MudFileUpload>
-                </ToolBarContent>
-                <Columns>
-                    <PropertyColumn Property="x => x.GameName" Title="Game" />
-                    <PropertyColumn Property="x => x.CaptureDetails" Title="Capture Details" />
-                    <PropertyColumn Property="x => x.Cpu" Title="CPU" />
-                    <PropertyColumn Property="x => x.Gpu" Title="GPU" />
-                    <PropertyColumn Property="x => x.Memory" Title="Memory" />
-                    <PropertyColumn Property="x => x.Runs.Count" Title="Runs" CellStyle="text-align: right;" />
-                    <PropertyColumn Property="x => x.RunsAverageSpread" Title="Runs Spread" Culture="cultureInfo"
-                        Format="P1" CellStyle="text-align: right;" />
-                    <PropertyColumn Property="x => x.Stats.Average" Title="Avg FPS" Culture="cultureInfo"
-                        Format="F1" CellStyle="text-align: right;" />
-                    <PropertyColumn Property="x => x.Stats.TenPercentLowAverage" Title="10% Low FPS"
-                        Culture="cultureInfo" Format="F1" CellStyle="text-align: right;" />
-                    <PropertyColumn Property="x => x.Stats.OnePercentLowAverage" Title="1% Low FPS"
-                        Culture="cultureInfo" Format="F1" CellStyle="text-align: right;" />
-                    <PropertyColumn Property="x => x.Stats.ZeroPointOnePercentLowAverage" Title="0.1% Low FPS"
-                        Culture="cultureInfo" Format="F1" CellStyle="text-align: right;" />
-                </Columns>
-            </MudDataGrid>
-        </MudTabPanel>
-
-        <MudTabPanel Text="Analysis" Icon="@Icons.Material.Filled.BarChart" Disabled="@(!AllCaptures.Any())">
-            <MudStack>
-                <MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Start" Spacing="2">
-                    @* Seleção vazia significa "todos". *@
-                    <MudSelect T="string"
-                               MultiSelection
-                               SelectedValues="selectedGames"
-                               SelectedValuesChanged="OnGamesChanged"
-                               Label="Games"
-                               Placeholder="All"
-                               Clearable
-                               Style="min-width:260px"
-                               FullWidth="false">
-                        @foreach (var game in games)
-                        {
-                            <MudSelectItem Value="@game">@game</MudSelectItem>
-                        }
-                    </MudSelect>
-
-                    <MudSelect T="string"
-                               MultiSelection
-                               SelectedValues="selectedGameSettings"
-                               SelectedValuesChanged="OnGameSettingsChanged"
-                               Label="Graphic Settings"
-                               Placeholder="All"
-                               Clearable
-                               Style="min-width:260px"
-                               FullWidth="false">
-                        @foreach (var setting in captureDetails)
-                        {
-                            <MudSelectItem Value="@setting">@setting</MudSelectItem>
-                        }
-                    </MudSelect>
-
-                    <MudSelect T="AggregationOption"
-                               Value="aggregationOption"
-                               ValueChanged="OnAggregationOptionChanged"
-                               ToStringFunc="@(o => o?.Name)"
-                               Label="Aggregated Frame Rate"
-                               HelperText="@string.Join(" | ", aggregationOption.Weights.Select(i => i.Formula))"
-                               Style="min-width:260px"
-                               FullWidth="false">
-                        @foreach (var option in AggregationOptions)
-                        {
-                            <MudSelectItem Value="@option">@option.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-
-                    <MudSpacer />
-
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Secondary"
-                               StartIcon="@Icons.Material.Filled.ContentCopy"
-                               OnClick="CopyToClipboard"
-                               Disabled="@(!CaptureGroups.Any())"
-                               Class="mt-4"
-                               Style="width:240px">
-                        Report Performance
-                    </MudButton>
-                </MudStack>
-
-                @if (excludedGameContexts.Any())
+    <MudTabs Elevation="0" Outlined Rounded ApplyEffectsToContainer Class="mt-2" TabPanelsClass="pa-2"
+             HeaderPosition="TabHeaderPosition.After">
+        <Header>
+            <MudSpacer />
+            <MudMenu Icon="@ThemeIcon(Theme.Preference)" AriaLabel="Theme" Class="mx-2"
+                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                @foreach (ThemePreference preference in Enum.GetValues<ThemePreference>())
                 {
-                    <MudAlert Severity="Severity.Info" Dense>
-                        Fora da média geral, por não terem sido testados em todos os hardwares:
-                        @string.Join(", ", excludedGameContexts)
-                    </MudAlert>
+                    <MudMenuItem Icon="@ThemeIcon(preference)" OnClick="@(() => Theme.SetPreferenceAsync(preference))">
+                        @(preference == ThemePreference.System ? "System Theme" : $"{preference} Theme")
+                    </MudMenuItem>
                 }
+            </MudMenu>
+        </Header>
+        <ChildContent>
+            <MudTabPanel Text="Files" Icon="@Icons.Material.Filled.FolderOpen">
+                <FilesTab />
+            </MudTabPanel>
 
-                @if (Captures.Any())
-                {
-                    <MudGrid Spacing="2">
-                        @* Os gráficos montam as opções só ao inicializar; a chave com dataVersion recria
-                           os gráficos quando os dados ou os filtros mudam. *@
-                        @if (CaptureGroups.Any())
-                        {
-                            <MudItem xs="12" lg="6" @key="@($"index-{dataVersion}")">
-                                <MudPaper Elevation="0">
-                                    <AggregatedFrameRateChart Title="Aggregated Frame Rate"
-                                                              BenchmarkResults="OverallBenchmarkResults"
-                                                              Weights="aggregationOption.Weights" />
-                                </MudPaper>
-                            </MudItem>
-                            <MudItem xs="12" lg="6" @key="@($"relative-{dataVersion}")">
-                                <MudPaper Elevation="0">
-                                    <RelativePerformanceChart Title="Relative Performance"
-                                                              BenchmarkResults="OverallBenchmarkResults"
-                                                              Weights="aggregationOption.Weights" />
-                                </MudPaper>
-                            </MudItem>
-                            <MudItem xs="12" lg="6" @key="@($"aggregated-{dataVersion}")">
-                                <MudPaper Elevation="0">
-                                    <FrameRateChart Title="Aggregated Frame Rate (Geometric Mean)" BenchmarkResults="OverallBenchmarkResults" />
-                                </MudPaper>
-                            </MudItem>
-                        }
-
-                        @foreach (var gameCaptures in Captures.GroupBy(c => c.GameContext))
-                        {
-                            var gameResults = gameCaptures
-                                .Select(c => new FrameRateBenchmarkResult(BenchmarkedPartsSelector(c), c.Stats)).ToList();
-
-                            <MudItem xs="12" lg="6" @key="@($"test-{dataVersion}-{gameCaptures.Key}")">
-                                <MudPaper Elevation="0">
-                                    <FrameRateChart Title="@gameCaptures.Key" BenchmarkResults="gameResults" />
-                                </MudPaper>
-                            </MudItem>
-                        }
-                    </MudGrid>
-                }
-            </MudStack>
-        </MudTabPanel>
+            <MudTabPanel Text="Analysis" Icon="@Icons.Material.Filled.BarChart" Disabled="@(!Session.AllCaptures.Any())">
+                <AnalysisTab />
+            </MudTabPanel>
+        </ChildContent>
     </MudTabs>
 </MudContainer>
-<script>
-        window.copyToClipboard = async (text) => {
-
-        if (navigator.clipboard) {
-            await navigator.clipboard.writeText(text);
-            return true;
-        }
-
-        const textarea = document.createElement("textarea");
-
-        textarea.value = text;
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-
-        return true;
-    };
-</script>
 
 @code {
-    CultureInfo cultureInfo = CultureInfo.InvariantCulture;
-
-    const long MaxFileSize = 20 * 1024 * 1024;
-
-    IList<CapFrameXData> Data = [];
-
-    /// <summary>
-    /// Todas as capturas carregadas.
-    /// </summary>
-    IList<FrameRateCapture> AllCaptures = [];
-
-    /// <summary>
-    /// Capturas que passam pelos filtros de jogo e configuração gráfica. Tabela, gráficos e relatório usam esta lista.
-    /// </summary>
-    IList<FrameRateCapture> Captures = [];
-
-    IList<FrameRateCaptureGroup> CaptureGroups = [];
-
-    Func<IFrameRateBenchmarkResult, IList<string>> BenchmarkedPartsSelector = _ => [];
-
-    IList<FrameRateBenchmarkResult> OverallBenchmarkResults = [];
-
-    List<string> games = [];
-    List<string> captureDetails = [];
-
-    /// <summary>
-    /// Jogos e configurações gráficas selecionados nos filtros. Vazio significa "todos".
-    /// </summary>
-    IReadOnlySet<string> selectedGames = new HashSet<string>();
-    IReadOnlySet<string> selectedGameSettings = new HashSet<string>();
-
-    /// <summary>
-    /// Testes que ficam fora dos grupos por não terem sido feitos em todos os hardwares.
-    /// </summary>
-    IList<string> excludedGameContexts = [];
-
-    /// <summary>
-    /// Opção do seletor de agregação: um conjunto de pesos ou os dois, para compará-los. Com mais de um, o primeiro
-    /// define a ordem dos hardwares e a referência inicial.
-    /// </summary>
-    sealed record AggregationOption(string Name, IReadOnlyList<AggregatedFrameRateWeights> Weights);
-
-    static readonly IReadOnlyList<AggregationOption> AggregationOptions =
-    [
-        new(AggregatedFrameRateWeights.AllStats.Name, [AggregatedFrameRateWeights.AllStats]),
-        new(AggregatedFrameRateWeights.AverageAndOnePercentLow.Name, [AggregatedFrameRateWeights.AverageAndOnePercentLow]),
-        new("Both", AggregatedFrameRateWeights.All)
-    ];
-
-    AggregationOption aggregationOption = AggregationOptions[^1];
-
-    bool loading;
-
-    int dataVersion;
-
-    private async Task UploadFiles(IReadOnlyList<IBrowserFile> files)
+    protected override void OnInitialized()
     {
-        loading = true;
-
-        try
-        {
-            var capFrameXReader = new FrameRateCaptureReader();
-
-            // Arquivos com o mesmo nome de um já carregado (ou repetidos na seleção) são ignorados.
-            IList<IBrowserFile> newFiles = files
-                .DistinctBy(f => f.Name)
-                .Where(f => !Data.Any(d => d.FileName == f.Name))
-                .ToList();
-
-            var newData = new List<CapFrameXData>();
-
-            foreach (var file in newFiles)
-            {
-                try
-                {
-                    await using var stream = file.OpenReadStream(MaxFileSize);
-
-                    newData.Add(await capFrameXReader.ReadFile(stream, file.Name));
-                }
-                catch (Exception ex)
-                {
-                    Snackbar.Add(ex.Message, Severity.Error);
-                }
-            }
-
-            if (!newData.Any())
-                return;
-
-            foreach (CapFrameXData data in newData)
-                Data.Add(data);
-
-            AllCaptures = capFrameXReader.GetFrameRateCaptures(Data);
-
-            ReportInconsistentRuns(newData);
-            UpdateFilterOptions();
-            ApplyFilters();
-        }
-        finally
-        {
-            loading = false;
-        }
+        Session.Changed += OnChanged;
+        Theme.Changed += OnChanged;
     }
 
-    /// <summary>
-    /// Avisa sobre runs inconsistentes só nas capturas que receberam arquivos agora, para não repetir avisos.
-    /// </summary>
-    private void ReportInconsistentRuns(IList<CapFrameXData> newData)
+    // Habilita ou desabilita a aba Analysis quando capturas são carregadas ou removidas, e troca o ícone do tema.
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private static string ThemeIcon(ThemePreference preference) => preference switch
     {
-        ISet<string> newRunHashes = newData
-            .SelectMany(d => d.Runs ?? [])
-            .Select(r => r.Hash)
-            .ToHashSet();
+        ThemePreference.Light => Icons.Material.Filled.LightMode,
+        ThemePreference.Dark => Icons.Material.Filled.DarkMode,
+        _ => Icons.Material.Filled.BrightnessAuto
+    };
 
-        IEnumerable<FrameRateCapture> inconsistentCaptures = AllCaptures
-            .Where(c => c.HasInconsistentRuns && c.Runs.Any(r => newRunHashes.Contains(r.Hash)));
-
-        foreach (FrameRateCapture capture in inconsistentCaptures)
-        {
-            Snackbar.Add($"{capture}: as runs diferem {capture.RunsAverageSpread:P0} no FPS médio. " +
-                "Confira se todas são da mesma resolução e configuração.", Severity.Warning);
-        }
-    }
-
-    private void OnGamesChanged(IEnumerable<string?> values)
+    public void Dispose()
     {
-        selectedGames = values.OfType<string>().ToHashSet();
-        UpdateFilterOptions();
-        ApplyFilters();
-    }
-
-    private void OnGameSettingsChanged(IEnumerable<string?> values)
-    {
-        selectedGameSettings = values.OfType<string>().ToHashSet();
-        ApplyFilters();
-    }
-
-    /// <summary>
-    /// Os pesos não mudam os grupos, só a ordenação, a referência e os gráficos de agregado; basta recriar os gráficos.
-    /// </summary>
-    private void OnAggregationOptionChanged(AggregationOption option)
-    {
-        aggregationOption = option;
-        dataVersion++;
-    }
-
-    /// <summary>
-    /// Monta as opções dos filtros. As configurações gráficas se limitam às dos jogos selecionados, e as
-    /// seleções que deixaram de existir são descartadas.
-    /// </summary>
-    private void UpdateFilterOptions()
-    {
-        games = AllCaptures
-            .Select(c => c.GameName)
-            .Distinct()
-            .Order()
-            .ToList();
-
-        selectedGames = selectedGames.Intersect(games).ToHashSet();
-
-        captureDetails = AllCaptures
-            .Where(c => IsSelected(selectedGames, c.GameName))
-            .Select(c => c.CaptureDetails)
-            .Distinct()
-            .Order()
-            .ToList();
-
-        selectedGameSettings = selectedGameSettings.Intersect(captureDetails).ToHashSet();
-    }
-
-    private static bool IsSelected(IReadOnlySet<string> selection, string value) =>
-        selection.Count == 0 || selection.Contains(value);
-
-    private void ApplyFilters()
-    {
-        Captures = AllCaptures
-            .Where(c => IsSelected(selectedGames, c.GameName))
-            .Where(c => IsSelected(selectedGameSettings, c.CaptureDetails))
-            .ToList();
-
-        CaptureGroups = [];
-        OverallBenchmarkResults = [];
-        BenchmarkedPartsSelector = _ => [];
-        excludedGameContexts = [];
-        dataVersion++;
-
-        if (!Captures.Any())
-            return;
-
-        BenchmarkedPartsSelector = FrameRateCaptureGroupFactory.BenchmarkedPartsSelector(Captures);
-
-        try
-        {
-            CaptureGroups = FrameRateCaptureGroupFactory.Create(Captures);
-        }
-        catch (InvalidOperationException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            return;
-        }
-
-        OverallBenchmarkResults = CaptureGroups
-            .Select(c => new FrameRateBenchmarkResult(BenchmarkedPartsSelector(c), c.Stats)).ToList();
-
-        excludedGameContexts = FrameRateCaptureGroupFactory.ExcludedGameContexts(Captures);
-    }
-
-    private async Task CopyToClipboard()
-    {
-        FrameRateCaptureGroup referenceCaptureGroup = CaptureGroups
-            .OrderByDescending(g => g.Stats.AggregatedFrameRate(aggregationOption.Weights[0]))
-            .First();
-
-        string report = new AggregatePerformanceReporter()
-            .ReportPerformance(CaptureGroups, referenceCaptureGroup, BenchmarkedPartsSelector, aggregationOption.Weights, ";");
-
-        try
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", report);
-        }
-        catch (JSException ex)
-        {
-            // O navegador pode negar acesso à área de transferência (permissão ou página sem foco).
-            Snackbar.Add($"Não foi possível copiar o relatório: {ex.Message}", Severity.Error);
-            return;
-        }
-
-        Snackbar.Add("Copied!", Severity.Success);
-    }
-
-    private async Task RowClicked(DataGridRowClickEventArgs<FrameRateCapture> args)
-    {
-        //var capture = args.Item;
-        //var data = Data.FirstOrDefault(x => x.FileName == capture.FileName);
-
-        //selectedRow = data;
+        Session.Changed -= OnChanged;
+        Theme.Changed -= OnChanged;
     }
 }

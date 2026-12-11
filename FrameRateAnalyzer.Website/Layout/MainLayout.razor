@@ -1,6 +1,8 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject ThemeState Theme
 
-<MudThemeProvider Theme="customTheme" />
+<MudThemeProvider @ref="themeProvider" Theme="customTheme" IsDarkMode="Theme.IsDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -14,14 +16,31 @@
 </div>
 
 @code {
-    MudTheme? customTheme;
+    private MudThemeProvider? themeProvider;
 
-    protected override void OnInitialized()
+    private readonly MudTheme customTheme = CreateTheme();
+
+    protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        customTheme = CreateTheme();
+        if (!firstRender || themeProvider == null)
+            return;
+
+        // O tema do sistema só é conhecido depois da primeira renderização (precisa do navegador).
+        await Theme.LoadAsync(await themeProvider.GetSystemDarkModeAsync());
+        await themeProvider.WatchSystemDarkModeAsync(isDark =>
+        {
+            Theme.SetSystemDarkMode(isDark);
+            return Task.CompletedTask;
+        });
     }
 
-    MudTheme CreateTheme()
+    private void OnThemeChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
+
+    private static MudTheme CreateTheme()
     {
         return new MudTheme()
         {
@@ -41,6 +60,19 @@
                 Secondary = Colors.Blue.Accent1,
                 SecondaryDarken = Colors.Blue.Darken4,
                 SecondaryLighten = Colors.Blue.Lighten1
+            },
+            // Os mesmos azuis, mais claros para ter contraste no fundo escuro; o texto sobre eles fica escuro.
+            PaletteDark = new PaletteDark()
+            {
+                AppbarBackground = Colors.Blue.Darken4,
+                Primary = Colors.Blue.Lighten1,
+                PrimaryDarken = Colors.Blue.Default,
+                PrimaryLighten = Colors.Blue.Lighten3,
+                PrimaryContrastText = "rgba(0,0,0,0.87)",
+                Secondary = Colors.Blue.Accent1,
+                SecondaryDarken = Colors.Blue.Accent2,
+                SecondaryLighten = Colors.Blue.Lighten4,
+                SecondaryContrastText = "rgba(0,0,0,0.87)"
             },
             LayoutProperties = new LayoutProperties(),
         };

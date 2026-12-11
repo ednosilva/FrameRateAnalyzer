@@ -1,5 +1,6 @@
-﻿@using ApexCharts
+@using ApexCharts
 @using FrameRateAnalyzer.Domain
+@inject ThemeState Theme
 
 @if (BenchmarkResults != null && options != null)
 {
@@ -9,8 +10,8 @@
                          Name="Average FPS"
                          SeriesType="SeriesType.Bar"
                          XValue="@(e => e.BenchmarkedParts)"
-                         YValue="@(e => (decimal)e.Stats.Average)"
-                         YAggregate="@(e => (decimal)(e.Sum(g => g.Stats.Average)))"
+                         YValue="@(e => ChartValues.ToDecimal(e.Stats.Average))"
+                         YAggregate="@(e => ChartValues.ToDecimal(e.Sum(g => g.Stats.Average)))"
                          ShowDataLabels />
 
         <ApexPointSeries TItem="FrameRateBenchmarkResult"
@@ -18,8 +19,8 @@
                          Name="10% Low Avg FPS"
                          SeriesType="SeriesType.Bar"
                          XValue="@(e => e.BenchmarkedParts)"
-                         YValue="@(e => (decimal)e.Stats.TenPercentLowAverage)"
-                         YAggregate="@(e => (decimal)(e.Sum(g => g.Stats.TenPercentLowAverage)))"
+                         YValue="@(e => ChartValues.ToDecimal(e.Stats.TenPercentLowAverage))"
+                         YAggregate="@(e => ChartValues.ToDecimal(e.Sum(g => g.Stats.TenPercentLowAverage)))"
                          ShowDataLabels />
 
         <ApexPointSeries TItem="FrameRateBenchmarkResult"
@@ -27,8 +28,8 @@
                          Name="1% Low Avg FPS"
                          SeriesType="SeriesType.Bar"
                          XValue="@(e => e.BenchmarkedParts)"
-                         YValue="@(e => (decimal)e.Stats.OnePercentLowAverage)"
-                         YAggregate="@(e => (decimal)(e.Sum(g => g.Stats.OnePercentLowAverage)))"
+                         YValue="@(e => ChartValues.ToDecimal(e.Stats.OnePercentLowAverage))"
+                         YAggregate="@(e => ChartValues.ToDecimal(e.Sum(g => g.Stats.OnePercentLowAverage)))"
                          ShowDataLabels />
 
         <ApexPointSeries TItem="FrameRateBenchmarkResult"
@@ -36,8 +37,8 @@
                          Name="0.1% Low Avg FPS"
                          SeriesType="SeriesType.Bar"
                          XValue="@(e => e.BenchmarkedParts)"
-                         YValue="@(e => (decimal)e.Stats.ZeroPointOnePercentLowAverage)"
-                         YAggregate="@(e => (decimal)(e.Sum(g => g.Stats.ZeroPointOnePercentLowAverage)))"
+                         YValue="@(e => ChartValues.ToDecimal(e.Stats.ZeroPointOnePercentLowAverage))"
+                         YAggregate="@(e => ChartValues.ToDecimal(e.Sum(g => g.Stats.ZeroPointOnePercentLowAverage)))"
                          ShowDataLabels />    
     </ApexChart>
 }
@@ -89,7 +90,6 @@
                     }
                 }
             },
-            //Theme = new Theme { Mode = Mode.Light, Palette = PaletteType.Palette8 },
             Xaxis = new XAxis
             {
                 Labels = new XAxisLabels
@@ -113,7 +113,7 @@
                             FontWeight = 500
                         }
                     },
-                    Max = BenchmarkResults.Max(r => r.Stats.Average),
+                    Max = ChartValues.FiniteMax(BenchmarkResults.Select(r => r.Stats.Average)),
                     DecimalsInFloat = 1 
                 }
             },
@@ -123,15 +123,17 @@
             },
             DataLabels = new DataLabels
             {
-                Formatter = "function (val) { return val.toFixed(1); }",
+                Formatter = ChartValues.FixedOneFormatter,
                 OffsetX = -25
             },
-            Colors = [Colors.Blue.Darken1, Colors.Blue.Darken2, Colors.Blue.Darken3, Colors.Blue.Darken4],
+            Colors = ChartTheme.MetricColors(Theme.IsDarkMode),
             Tooltip = new ApexCharts.Tooltip
             {
                 Enabled = false
             },
         };
+
+        ChartTheme.Apply(options, Theme.IsDarkMode);
 
         base.OnInitialized();
     }

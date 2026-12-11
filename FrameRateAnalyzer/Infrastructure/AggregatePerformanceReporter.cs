@@ -4,11 +4,31 @@ namespace FrameRateAnalyzer.Infrastructure
 {
     public class AggregatePerformanceReporter
     {
+        /// <summary>
+        /// Relatório em CSV, com <paramref name="delimiter"/> como separador. Veja <see cref="CreateRows"/>.
+        /// </summary>
         public string ReportPerformance(IList<FrameRateCaptureGroup> captureGroups,
             FrameRateCaptureGroup referenceCaptureGroup,
             Func<IFrameRateBenchmarkResult, IList<string>> benchmarkedPartsSelector,
             IReadOnlyList<AggregatedFrameRateWeights> aggregationWeights, string delimiter)
         {
+            return CsvWriter.Write(
+                CreateRows(captureGroups, referenceCaptureGroup, benchmarkedPartsSelector, aggregationWeights),
+                delimiter);
+        }
+
+        /// <summary>
+        /// Cabeçalho mais uma linha por hardware, ordenadas pelo FPS agregado dos primeiros pesos. Os números usam a
+        /// cultura atual.
+        /// </summary>
+        public IList<IReadOnlyList<string>> CreateRows(IList<FrameRateCaptureGroup> captureGroups,
+            FrameRateCaptureGroup referenceCaptureGroup,
+            Func<IFrameRateBenchmarkResult, IList<string>> benchmarkedPartsSelector,
+            IReadOnlyList<AggregatedFrameRateWeights> aggregationWeights)
+        {
+            ArgumentNullException.ThrowIfNull(captureGroups, nameof(captureGroups));
+            ArgumentNullException.ThrowIfNull(referenceCaptureGroup, nameof(referenceCaptureGroup));
+            ArgumentNullException.ThrowIfNull(benchmarkedPartsSelector, nameof(benchmarkedPartsSelector));
             ArgumentNullException.ThrowIfNull(aggregationWeights, nameof(aggregationWeights));
 
             if (!aggregationWeights.Any())
@@ -19,25 +39,16 @@ namespace FrameRateAnalyzer.Infrastructure
                 .OrderByDescending(p => p.Stats.AggregatedFrameRate(aggregationWeights[0]))
                 .ToList();
 
-            var resultRows = new List<string>();
-
-            string header = $"Model{delimiter}";
+            var header = new List<string> { "Model" };
 
             foreach (AggregatedFrameRateWeights weights in aggregationWeights)
             {
-                header += $"Relative Performance ({weights.Name}){delimiter}";
-                header += $"Aggregated Frame Rate ({weights.Name}){delimiter}";
+                header.Add($"Relative Performance ({weights.Name})");
+                header.Add($"Aggregated Frame Rate ({weights.Name})");
             }
 
-            header += $"Relative Avg{delimiter}";
-            header += $"Relative 10% Low Avg{delimiter}";
-            header += $"Relative 1% Low Avg{delimiter}";
-            header += $"Relative 0.1% Low Avg{delimiter}";
-
-            header += $"Avg Geomean{delimiter}";
-            header += $"10% low Avg Geomean{delimiter}";
-            header += $"1% Low Avg Geomean{delimiter}";
-            header += $"0.1% Low Avg Geomean{delimiter}";
+            header.AddRange(["Relative Avg", "Relative 10% Low Avg", "Relative 1% Low Avg", "Relative 0.1% Low Avg"]);
+            header.AddRange(["Avg Geomean", "10% low Avg Geomean", "1% Low Avg Geomean", "0.1% Low Avg Geomean"]);
 
             // As colunas por jogo vêm da lista de testes, e cada grupo é lido por teste, e não pela
             // posição das capturas, para um grupo sem algum jogo não deslocar os números de coluna.
@@ -54,60 +65,50 @@ namespace FrameRateAnalyzer.Infrastructure
                 if (!string.IsNullOrWhiteSpace(capture.Resolution))
                     gameContext += $" ({capture.Resolution})";
 
-                header += $"{gameContext} Avg{delimiter}";
-                header += $"{gameContext} 10% Low Avg{delimiter}";
-                header += $"{gameContext} 1% Low Avg{delimiter}";
-                header += $"{gameContext} 0.1% Low Avg{delimiter}";
+                header.AddRange([$"{gameContext} Avg", $"{gameContext} 10% Low Avg", $"{gameContext} 1% Low Avg",
+                    $"{gameContext} 0.1% Low Avg"]);
             }
+
+            var rows = new List<IReadOnlyList<string>> { header };
 
             foreach (var group in captureGroups)
             {
                 var relativePerformance = group.Stats.RelativePerformance(referenceCaptureGroup.Stats);
 
-                string row = $"{string.Join(' ', benchmarkedPartsSelector(group))}{delimiter}";
+                var row = new List<string> { string.Join(' ', benchmarkedPartsSelector(group)) };
 
                 foreach (AggregatedFrameRateWeights weights in aggregationWeights)
                 {
                     double aggregated = group.Stats.AggregatedFrameRate(weights);
                     double referenceAggregated = referenceCaptureGroup.Stats.AggregatedFrameRate(weights);
 
-                    row += $"{aggregated / referenceAggregated:N3}{delimiter}";
-                    row += $"{aggregated:N1}{delimiter}";
+                    row.Add($"{aggregated / referenceAggregated:N3}");
+                    row.Add($"{aggregated:N1}");
                 }
 
-                row += $"{relativePerformance.Average:N3}{delimiter}";
-                row += $"{relativePerformance.TenPercentLowAverage:N3}{delimiter}";
-                row += $"{relativePerformance.OnePercentLowAverage:N3}{delimiter}";
-                row += $"{relativePerformance.ZeroPointOnePercentLowAverage:N3}{delimiter}";
-
-                row += $"{group.Stats.Average:N1}{delimiter}";
-                row += $"{group.Stats.TenPercentLowAverage:N1}{delimiter}";
-                row += $"{group.Stats.OnePercentLowAverage:N1}{delimiter}";
-                row += $"{group.Stats.ZeroPointOnePercentLowAverage:N1}{delimiter}";
+                row.AddRange(Format(relativePerformance, "N3"));
+                row.AddRange(Format(group.Stats, "N1"));
 
                 foreach (FrameRateCapture gameContextCapture in gameContextCaptures)
                 {
                     FrameRateCapture? capture = group.Captures
                         .FirstOrDefault(c => c.GameContext == gameContextCapture.GameContext);
 
-                    if (capture == null)
-                    {
-                        row += $"{delimiter}{delimiter}{delimiter}{delimiter}";
-                        continue;
-                    }
-
-                    row += $"{capture.Stats.Average:N1}{delimiter}";
-                    row += $"{capture.Stats.TenPercentLowAverage:N1}{delimiter}";
-                    row += $"{capture.Stats.OnePercentLowAverage:N1}{delimiter}";
-                    row += $"{capture.Stats.ZeroPointOnePercentLowAverage:N1}{delimiter}";
+                    row.AddRange(capture == null ? ["", "", "", ""] : Format(capture.Stats, "N1"));
                 }
 
-                resultRows.Add(row);
+                rows.Add(row);
             }
 
-            resultRows.Insert(0, header);
-
-            return string.Join("\r\n", resultRows);
+            return rows;
         }
+
+        private static IEnumerable<string> Format(FrameRateStats stats, string format) =>
+        [
+            stats.Average.ToString(format),
+            stats.TenPercentLowAverage.ToString(format),
+            stats.OnePercentLowAverage.ToString(format),
+            stats.ZeroPointOnePercentLowAverage.ToString(format)
+        ];
     }
 }

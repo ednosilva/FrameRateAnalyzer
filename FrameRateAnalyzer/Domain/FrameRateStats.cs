@@ -2,18 +2,30 @@ namespace FrameRateAnalyzer.Domain;
 
 public record FrameRateStats
 {
+    /// <summary>
+    /// As métricas não podem ser negativas, mas podem ser NaN: o 0,1% low de uma run com menos de 500 frames
+    /// não existe e fica NaN.
+    /// </summary>
     public FrameRateStats(double average, double tenPercentLowAverage, double onePercentLowAverage,
         double zeroPointOnePercentLowAverage)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(average, nameof(average));
-        ArgumentOutOfRangeException.ThrowIfNegative(tenPercentLowAverage, nameof(tenPercentLowAverage));
-        ArgumentOutOfRangeException.ThrowIfNegative(onePercentLowAverage, nameof(onePercentLowAverage));
-        ArgumentOutOfRangeException.ThrowIfNegative(zeroPointOnePercentLowAverage, nameof(zeroPointOnePercentLowAverage));
+        // Não use ArgumentOutOfRangeException.ThrowIfNegative: ele olha o bit de sinal, e double.NaN tem esse
+        // bit ligado, então NaN seria recusado como negativo. Comparações com NaN são sempre falsas.
+        ThrowIfNegative(average, nameof(average));
+        ThrowIfNegative(tenPercentLowAverage, nameof(tenPercentLowAverage));
+        ThrowIfNegative(onePercentLowAverage, nameof(onePercentLowAverage));
+        ThrowIfNegative(zeroPointOnePercentLowAverage, nameof(zeroPointOnePercentLowAverage));
 
         Average = average;
         TenPercentLowAverage = tenPercentLowAverage;
         OnePercentLowAverage = onePercentLowAverage;
         ZeroPointOnePercentLowAverage = zeroPointOnePercentLowAverage;
+    }
+
+    private static void ThrowIfNegative(double value, string paramName)
+    {
+        if (value < 0)
+            throw new ArgumentOutOfRangeException(paramName, value, "As métricas de FPS não podem ser negativas.");
     }
 
     public double Average { get; }
