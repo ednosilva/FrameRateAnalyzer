@@ -71,9 +71,9 @@ public class CaptureSession
 
     /// <summary>
     /// Nos gráficos de métricas (Frame Rate Geomean e por teste), desenha as métricas sobrepostas numa barra só por
-    /// hardware (true) ou em barras separadas, lado a lado (false).
+    /// hardware (true, o padrão) ou em barras separadas, lado a lado (false).
     /// </summary>
-    public bool OverlapMetricBars { get; private set; }
+    public bool OverlapMetricBars { get; private set; } = true;
 
     /// <summary>
     /// Capturas usadas nos grupos com o 0,1% low baseado em poucos frames.

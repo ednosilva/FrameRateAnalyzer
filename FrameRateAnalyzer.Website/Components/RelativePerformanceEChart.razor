@@ -39,9 +39,8 @@
         initialReference = reference;
         height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.WeightsBarThickness(Weights.Count));
 
-        // Limite redondo do eixo com a referência inicial (10% acima do maior valor, arredondado).
-        double? max = EChartOptions.FiniteMax(Weights.SelectMany(w => ordered.Select(r => Relative(r, w))));
-        initialMax = max is { } m ? Math.Ceiling((m + 0.01) * 10) / 10 : null;
+        // Limite do eixo com a referência inicial: o maior valor, para a barra mais longa ir até a borda.
+        initialMax = EChartOptions.FiniteMax(Weights.SelectMany(w => ordered.Select(r => Relative(r, w))));
 
         option = CreateOption();
     }
@@ -82,14 +81,14 @@
         double scale = Relative(initialReference, Weights[0]);
 
         if (initialMax is not { } max || !double.IsFinite(scale) || scale <= 0)
-            return EChartOptions.FiniteMax(series.SelectMany(s => s.Values)) is { } m ? Math.Ceiling((m + 0.01) * 10) / 10 : null;
+            return null;
 
         double scaledMax = max * scale;
 
         // Se outra série passar do limite com a nova referência, abre espaço em vez de cortar a barra.
         double? largest = EChartOptions.FiniteMax(series.SelectMany(s => s.Values));
 
-        return largest is { } l && l * 1.02 > scaledMax ? l * 1.02 : scaledMax;
+        return largest is { } l && l > scaledMax ? l : scaledMax;
     }
 
     private double Relative(FrameRateBenchmarkResult result, AggregatedFrameRateWeights weights) =>

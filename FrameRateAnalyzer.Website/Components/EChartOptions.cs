@@ -29,7 +29,7 @@ internal static class EChartOptions
     /// Espessura das barras sobrepostas nos gráficos de métricas e, com uma fórmula só, das barras do Relative
     /// Performance e do Aggregated Frame Rate.
     /// </summary>
-    public const int ThickBar = 40;
+    public const int ThickBar = 24;
 
     /// <summary>
     /// Espessura das barras do Relative Performance e do Aggregated Frame Rate: grossas com uma série só, finas com
@@ -45,7 +45,7 @@ internal static class EChartOptions
     /// <summary>
     /// Espaço entre uma categoria (hardware) e a seguinte.
     /// </summary>
-    private const int CategoryGap = 20;
+    private const int CategoryGap = 12;
 
     /// <summary>
     /// Tamanho da fonte dos rótulos, eixos e legenda (o padrão do ECharts é 12). Os nomes dos hardwares usam 1 a
@@ -57,6 +57,11 @@ internal static class EChartOptions
     /// Espaço reservado para a legenda, no topo dos gráficos com mais de uma série.
     /// </summary>
     private const int LegendHeight = 50;
+
+    /// <summary>
+    /// Margem à direita do grid, onde fica o rótulo da barra mais longa.
+    /// </summary>
+    private const int LabelMargin = 52;
 
     /// <summary>
     /// Cores das quatro métricas: azuis para a média, quentes para os lows (piores frames).
@@ -148,6 +153,10 @@ internal static class EChartOptions
     {
         bool hasLegend = series.Count > 1;
 
+        // Sem limite fixo, o ECharts arredondaria o eixo para cima (100 para 94,7), deixando folga à direita da
+        // barra mais longa; o limite no maior valor faz ela ir até a borda, com o rótulo na margem do grid.
+        max ??= FiniteMax(series.SelectMany(s => s.Values));
+
         return new
         {
             color = colors,
@@ -171,7 +180,8 @@ internal static class EChartOptions
                 valueFormatter = format,
                 textStyle = new { fontSize = FontSize + 2 }
             },
-            grid = new { left = 8, right = 76, top = hasLegend ? LegendHeight - 4 : 8, bottom = 8, containLabel = true },
+            // A margem direita só precisa caber o rótulo da barra mais longa ("100.0%").
+            grid = new { left = 8, right = LabelMargin, top = hasLegend ? LegendHeight - 4 : 8, bottom = 8, containLabel = true },
             xAxis = new
             {
                 type = "value",
