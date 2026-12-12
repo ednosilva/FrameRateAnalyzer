@@ -5,10 +5,40 @@ namespace FrameRateAnalyzer.Tests;
 public class AggregatedFrameRateWeightsTests
 {
     [Fact]
-    public void All_ListsBothWeightSets_WithAllStatsFirst()
+    public void All_ListsEveryWeightSet_WithAverageAndOnePercentLowFirst()
     {
-        Assert.Equal([AggregatedFrameRateWeights.AllStats, AggregatedFrameRateWeights.AverageAndOnePercentLow],
+        Assert.Equal(
+            [
+                AggregatedFrameRateWeights.AverageAndOnePercentLow,
+                AggregatedFrameRateWeights.AverageTenAndOnePercentLow,
+                AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow,
+                AggregatedFrameRateWeights.AllStats
+            ],
             AggregatedFrameRateWeights.All);
+    }
+
+    [Fact]
+    public void All_HasDistinctNames()
+    {
+        Assert.Equal(AggregatedFrameRateWeights.All.Count, AggregatedFrameRateWeights.All.Select(w => w.Name).Distinct().Count());
+    }
+
+    [Fact]
+    public void AverageTenAndOnePercentLow_IgnoresZeroPointOnePercentLow_WithWeights4_3_2()
+    {
+        AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageTenAndOnePercentLow;
+
+        Assert.Equal((4.0, 3.0, 2.0, 0.0),
+            (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
+    }
+
+    [Fact]
+    public void AverageOneAndZeroPointOnePercentLow_IgnoresTenPercentLow_WithWeights55_35_1()
+    {
+        AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow;
+
+        Assert.Equal((5.5, 0.0, 3.5, 1.0),
+            (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
     }
 
     [Fact]

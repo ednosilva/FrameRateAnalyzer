@@ -1,0 +1,67 @@
+@inject ThemeState Theme
+
+@* Métricas de FPS de cada hardware (ECharts), ordenados pelo Avg. Só aparecem as métricas com peso maior que zero
+   em algum dos conjuntos de pesos escolhidos. *@
+<ChartCard Title="@Title" Caption="@Caption">
+    <EChart Option="option" Height="height" />
+</ChartCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Caption { get; set; }
+
+    [Parameter, EditorRequired]
+    public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
+
+    /// <summary>
+    /// Conjuntos de pesos escolhidos; uma métrica entra no gráfico se tiver peso positivo em algum deles.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AggregatedFrameRateWeights> Weights { get; set; } = [AggregatedFrameRateWeights.AllStats];
+
+    /// <summary>
+    /// Métricas sobrepostas numa barra só por hardware (true) ou em barras separadas (false).
+    /// </summary>
+    [Parameter]
+    public bool Overlap { get; set; } = true;
+
+    private object option = new();
+
+    private int height;
+
+    protected override void OnInitialized()
+    {
+        List<FrameRateBenchmarkResult> ordered = BenchmarkResults.OrderByDescending(r => r.Stats.Average).ToList();
+        string[] allColors = EChartOptions.MetricColors(Theme.IsDarkMode);
+
+        // A cor fica presa à métrica, não à posição, para não mudar quando outra métrica some.
+        var metrics = new (string Name, Func<FrameRateStats, double> Value, Func<AggregatedFrameRateWeights, double> Weight, string Color)[]
+        {
+            ("Avg FPS", s => s.Average, w => w.Average, allColors[0]),
+            ("10% Low Avg FPS", s => s.TenPercentLowAverage, w => w.TenPercentLowAverage, allColors[1]),
+            ("1% Low Avg FPS", s => s.OnePercentLowAverage, w => w.OnePercentLowAverage, allColors[2]),
+            ("0.1% Low Avg FPS", s => s.ZeroPointOnePercentLowAverage, w => w.ZeroPointOnePercentLowAverage, allColors[3])
+        };
+
+        var shown = metrics.Where(m => Weights.Any(w => m.Weight(w) > 0)).ToList();
+        List<EChartSeries> series = shown
+            .Select(m => new EChartSeries(m.Name, ordered.Select(r => m.Value(r.Stats)).ToList()))
+            .ToList();
+
+        // Sobrepostas: os lows são sempre menores que a média e cada low menor que o anterior, então cabem numa
+        // barra só, cada um por cima do maior.
+        // Sobrepostas, há uma barra só por hardware, então ela pode ser mais grossa.
+        int barThickness = Overlap ? EChartOptions.ThickBar : EChartOptions.ThinBar;
+        height = EChartOptions.Height(ordered.Count, series.Count, barThickness, Overlap);
+        option = EChartOptions.HorizontalBars(
+            ordered.Select(r => string.Join(" ", r.BenchmarkedParts)).ToList(),
+            series,
+            shown.Select(m => m.Color).ToArray(),
+            barThickness,
+            EChartOptions.FixedOneFormat,
+            overlap: Overlap);
+    }
+}

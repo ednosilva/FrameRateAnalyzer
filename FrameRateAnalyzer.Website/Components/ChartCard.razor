@@ -1,0 +1,22 @@
+@* Moldura dos gráficos do ECharts: título e legenda opcional acima do gráfico, no mesmo estilo da tabela por jogo. *@
+<MudPaper Elevation="0" Outlined Class="pa-3" Style="height: 100%;">
+    <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">@Title</MudText>
+    @if (!string.IsNullOrEmpty(Caption))
+    {
+        <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">@Caption</MudText>
+    }
+    <div class="mt-2">
+        @ChildContent
+    </div>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Caption { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

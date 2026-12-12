@@ -4,20 +4,6 @@ using FrameRateAnalyzer.Infrastructure;
 namespace FrameRateAnalyzer.Website.Services;
 
 /// <summary>
-/// Opção do seletor de agregação: um conjunto de pesos ou os dois, para compará-los. Com mais de um, o primeiro
-/// define a ordem dos hardwares, a referência inicial e a tabela por jogo.
-/// </summary>
-public sealed record AggregationOption(string Name, IReadOnlyList<AggregatedFrameRateWeights> Weights)
-{
-    public static IReadOnlyList<AggregationOption> All { get; } =
-    [
-        new(AggregatedFrameRateWeights.AverageAndOnePercentLow.Name, [AggregatedFrameRateWeights.AverageAndOnePercentLow]),
-        new(AggregatedFrameRateWeights.AllStats.Name, [AggregatedFrameRateWeights.AllStats]),
-        new("All", AggregatedFrameRateWeights.All)
-    ];
-}
-
-/// <summary>
 /// Estado da página, compartilhado pelas abas: arquivos carregados, filtros, agregação escolhida e os resultados
 /// derivados deles. Toda mudança recalcula os resultados, incrementa <see cref="Version"/> (usada no @key dos
 /// gráficos, que só montam as opções ao inicializar) e dispara <see cref="Changed"/>.
@@ -70,7 +56,24 @@ public class CaptureSession
 
     public IReadOnlySet<string> SelectedGameSettings { get; private set; } = new HashSet<string>();
 
-    public AggregationOption Aggregation { get; private set; } = AggregationOption.All[0];
+    /// <summary>
+    /// Conjuntos de pesos escolhidos no seletor de agregação, na ordem de <see cref="AggregatedFrameRateWeights.All"/>
+    /// e nunca vazio. O primeiro define a ordem dos hardwares, a referência inicial, a tabela por jogo e o relatório.
+    /// </summary>
+    public IReadOnlyList<AggregatedFrameRateWeights> SelectedWeights { get; private set; } =
+        [AggregatedFrameRateWeights.All[0]];
+
+    /// <summary>
+    /// Conjunto de pesos da tabela por jogo, um dos <see cref="SelectedWeights"/> (o primeiro, se o escolhido
+    /// deixar de estar entre eles).
+    /// </summary>
+    public AggregatedFrameRateWeights TableWeights { get; private set; } = AggregatedFrameRateWeights.All[0];
+
+    /// <summary>
+    /// Nos gráficos de métricas (Frame Rate Geomean e por teste), desenha as métricas sobrepostas numa barra só por
+    /// hardware (true) ou em barras separadas, lado a lado (false).
+    /// </summary>
+    public bool OverlapMetricBars { get; private set; }
 
     /// <summary>
     /// Capturas usadas nos grupos com o 0,1% low baseado em poucos frames.
@@ -118,9 +121,37 @@ public class CaptureSession
         Update();
     }
 
-    public void SetAggregation(AggregationOption option)
+    /// <summary>
+    /// Troca os conjuntos de pesos escolhidos. Uma seleção vazia é ignorada: sempre fica pelo menos um.
+    /// </summary>
+    public void SetSelectedWeights(IEnumerable<AggregatedFrameRateWeights> weights)
     {
-        Aggregation = option;
+        HashSet<AggregatedFrameRateWeights> selected = weights.ToHashSet();
+        List<AggregatedFrameRateWeights> ordered = AggregatedFrameRateWeights.All.Where(selected.Contains).ToList();
+
+        if (ordered.Count == 0)
+            return;
+
+        SelectedWeights = ordered;
+        if (!SelectedWeights.Contains(TableWeights))
+            TableWeights = SelectedWeights[0];
+
+        Update();
+    }
+
+    /// <summary>
+    /// Troca o conjunto de pesos da tabela por jogo. Só a tabela usa esse valor e o recalcula sozinha; por isso
+    /// não chama <see cref="Update"/>, que recriaria todos os gráficos (e perderia a referência escolhida neles).
+    /// </summary>
+    public void SetTableWeights(AggregatedFrameRateWeights weights)
+    {
+        if (SelectedWeights.Contains(weights))
+            TableWeights = weights;
+    }
+
+    public void SetOverlapMetricBars(bool overlap)
+    {
+        OverlapMetricBars = overlap;
         Update();
     }
 
@@ -130,11 +161,11 @@ public class CaptureSession
     public string CreateReport(string delimiter)
     {
         FrameRateCaptureGroup reference = CaptureGroups
-            .OrderByDescending(g => g.Stats.AggregatedFrameRate(Aggregation.Weights[0]))
+            .OrderByDescending(g => g.Stats.AggregatedFrameRate(SelectedWeights[0]))
             .First();
 
         return new AggregatePerformanceReporter()
-            .ReportPerformance(CaptureGroups, reference, BenchmarkedPartsSelector, Aggregation.Weights, delimiter);
+            .ReportPerformance(CaptureGroups, reference, BenchmarkedPartsSelector, SelectedWeights, delimiter);
     }
 
     private void Update()

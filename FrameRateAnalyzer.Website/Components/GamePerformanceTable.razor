@@ -3,11 +3,27 @@
 
 @* Desempenho de cada hardware em cada teste, relativo à referência no mesmo teste. Mostra onde um hardware
    ganha ou perde, o que a média geral esconde. A última linha é o resultado geral (razão dos FPS agregados). *@
-<MudPaper Elevation="0" Class="pa-2">
-    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-2">
-        <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">
-            Relative Performance by Game (@Weights.Name)
-        </MudText>
+<MudPaper Elevation="0" Outlined Class="pa-3">
+    <MudStack Row AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2" Class="mb-2">
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">Relative Performance by Game</MudText>
+            <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">@Weights.Formula</MudText>
+        </MudStack>
+        <MudSpacer />
+        @* Só as fórmulas marcadas no seletor da seção Overall. *@
+        <MudSelect T="AggregatedFrameRateWeights"
+                   Value="Weights"
+                   ValueChanged="OnWeightsChanged"
+                   ToStringFunc="@(w => w?.Name)"
+                   Label="Aggregation Formula"
+                   Dense
+                   Style="min-width:280px"
+                   FullWidth="false">
+            @foreach (AggregatedFrameRateWeights weights in WeightsOptions)
+            {
+                <MudSelectItem Value="@weights">@weights.Name</MudSelectItem>
+            }
+        </MudSelect>
         <MudSelect T="FrameRateCaptureGroup"
                    Value="reference"
                    ValueChanged="OnReferenceChanged"
@@ -84,6 +100,15 @@
     [Parameter, EditorRequired]
     public AggregatedFrameRateWeights Weights { get; set; } = AggregatedFrameRateWeights.AllStats;
 
+    [Parameter]
+    public EventCallback<AggregatedFrameRateWeights> WeightsChanged { get; set; }
+
+    /// <summary>
+    /// Conjuntos de pesos que o usuário pode escolher para a tabela.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AggregatedFrameRateWeights> WeightsOptions { get; set; } = [];
+
     /// <summary>
     /// Diferença (para mais ou para menos) em que a cor da célula chega à intensidade máxima.
     /// </summary>
@@ -120,6 +145,8 @@
 
         BuildRelativeValues();
     }
+
+    private Task OnWeightsChanged(AggregatedFrameRateWeights weights) => WeightsChanged.InvokeAsync(weights);
 
     private void OnReferenceChanged(FrameRateCaptureGroup group)
     {

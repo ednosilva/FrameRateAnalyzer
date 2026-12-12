@@ -6,7 +6,7 @@
 <PageTitle>Home</PageTitle>
 
 @* O estado (arquivos, filtros, resultados) fica em CaptureSession; cada aba é um componente. O MudTabs só
-   renderiza a aba visível, então os gráficos são recriados ao voltar para Analysis, o que evita que o ApexCharts
+   renderiza a aba visível, então os gráficos são recriados ao voltar para Analysis, o que evita que um gráfico
    seja desenhado com largura zero numa aba escondida. *@
 <MudContainer MaxWidth="MaxWidth.ExtraLarge">
     <MudTabs Elevation="0" Outlined Rounded ApplyEffectsToContainer Class="mt-2" TabPanelsClass="pa-2"

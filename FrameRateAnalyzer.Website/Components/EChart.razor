@@ -1,0 +1,72 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ThemeState Theme
+
+@* Um gráfico do Apache ECharts. As opções vêm prontas do C# (veja EChartOptions); o tema é lido na criação, e o
+   AnalysisTab recria o componente (@key) quando o tema muda. *@
+<div @ref="element" style="width: 100%; height: @(Height)px;"></div>
+
+@code {
+    /// <summary>
+    /// Opções do ECharts, serializadas em JSON. Formatters são strings "fmt:&lt;nome&gt;" (veja EChart.razor.js).
+    /// </summary>
+    [Parameter, EditorRequired]
+    public object Option { get; set; } = new();
+
+    [Parameter]
+    public int Height { get; set; } = 300;
+
+    /// <summary>
+    /// Clique numa barra: recebe o índice da categoria.
+    /// </summary>
+    [Parameter]
+    public EventCallback<int> OnClick { get; set; }
+
+    private ElementReference element;
+
+    private IJSObjectReference? module;
+
+    private DotNetObjectReference<EChart>? dotNetRef;
+
+    private object? renderedOption;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReferenceEquals(Option, renderedOption))
+            return;
+
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/EChart.razor.js");
+
+            if (OnClick.HasDelegate)
+                dotNetRef ??= DotNetObjectReference.Create(this);
+
+            renderedOption = Option;
+            await module.InvokeVoidAsync("render", element, Option, Theme.IsDarkMode, dotNetRef);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    [JSInvokable]
+    public Task OnChartClick(int dataIndex) => OnClick.InvokeAsync(dataIndex);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module != null)
+            {
+                await module.InvokeVoidAsync("dispose", element);
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
+        dotNetRef?.Dispose();
+    }
+}

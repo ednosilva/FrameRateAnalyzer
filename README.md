@@ -16,9 +16,9 @@ A interface é um site em Blazor WebAssembly. Ele roda inteiro no navegador, ent
 - Aviso quando as runs de uma mesma captura diferem mais de 10% no FPS médio. A linha fica destacada, porque isso costuma indicar capturas de resoluções ou configurações diferentes misturadas.
 - Aviso quando um low é calculado com poucos frames (veja [Lows pouco confiáveis](#lows-pouco-confiáveis)). O valor aparece em itálico na tabela, e a aba Analysis diz quais capturas são afetadas.
 - Gráfico com as médias geométricas de cada hardware, considerando só os jogos testados em todos eles.
-- Dois índices de desempenho, um com as quatro métricas e outro só com o FPS médio e o 1% low (veja [Índice de desempenho](#índice-de-desempenho)). Dá para usar um deles ou os dois juntos, para compará-los.
+- Quatro índices de desempenho, que combinam as métricas com pesos diferentes (veja [Índice de desempenho](#índice-de-desempenho)). Dá para usar um deles ou todos juntos, para compará-los.
 - Gráfico com o valor de cada índice por hardware, e gráfico de desempenho relativo com uma série por índice. A referência inicial é o hardware mais rápido; clicar numa barra torna aquele hardware a referência de todas as séries.
-- Tabela de desempenho relativo por jogo (*Relative Performance by Game*): para cada teste comum, o índice de cada hardware dividido pelo da referência no mesmo teste, em verde quando é mais rápido e em vermelho quando é mais lento. Mostra em quais jogos um hardware ganha ou perde, o que a média geral esconde. A última linha é o resultado geral, que é a média geométrica da coluna. A referência é escolhida num seletor da própria tabela, e passar o mouse numa célula mostra o índice em FPS. Com *All*, a tabela usa o *All Stats Weighted Geomean*.
+- Tabela de desempenho relativo por jogo (*Relative Performance by Game*): para cada teste comum, o índice de cada hardware dividido pelo da referência no mesmo teste, em verde quando é mais rápido e em vermelho quando é mais lento. Mostra em quais jogos um hardware ganha ou perde, o que a média geral esconde. A última linha é o resultado geral, que é a média geométrica da coluna. A referência e o índice (um dos marcados em *Aggregation Formulas*) são escolhidos em seletores da própria tabela, e passar o mouse numa célula mostra o índice em FPS.
 - Um gráfico por teste (jogo + configuração gráfica + resolução).
 - Página em duas abas: **Files**, com os arquivos carregados, e **Analysis**, com filtros, gráficos e relatório.
 - Tema claro ou escuro. Por padrão, o site segue o tema do sistema; o botão à direita das abas permite fixar *Light* ou *Dark*, e a escolha fica salva no navegador.
@@ -52,9 +52,9 @@ Para que as comparações funcionem:
 1. Abra o site e, na aba **Files**, clique em **Load Capture Files**.
 2. Selecione os `.json`. Você pode clicar de novo para adicionar mais arquivos; arquivos com o nome de um já carregado são ignorados. Runs repetidas também (cada run do CapFrameX tem um hash): um arquivo cujas runs já foram todas carregadas, mesmo com outro nome, é ignorado com um aviso, e as runs repetidas de um arquivo que traz também runs novas ficam fora da média.
 3. Confira a tabela, que mostra tudo o que foi carregado. Linhas destacadas têm runs inconsistentes; valores em itálico são lows com poucos frames. Expanda uma linha (seta à esquerda) para ver os dados do sistema dos arquivos dela. O ícone de lixeira remove a captura, e **Remove All** remove todas. **Export CSV** baixa a tabela.
-4. Abra a aba **Analysis** (ela fica desabilitada até haver capturas) para ver os gráficos. Avisos acima dos gráficos listam os testes que ficaram fora da média geral e as capturas com lows pouco confiáveis.
+4. Abra a aba **Analysis** (ela fica desabilitada até haver capturas) para ver os gráficos. Avisos no topo listam os testes que ficaram fora da média geral e as capturas com lows pouco confiáveis. Abaixo deles há duas seções: **Overall**, com os índices gerais, e **By Game**, com as métricas e o desempenho teste a teste.
 5. Se quiser, use os filtros **Games** e **Graphic Settings** para comparar só alguns jogos ou configurações (por exemplo, todos os testes em `Ultra 1440p`). Os dois aceitam mais de um item; sem nada marcado, valem todos. A média geral e o relatório são recalculados com o que estiver filtrado.
-6. Escolha em **Aggregation Formula** entre *Avg and 1% Low Avg Geomean* (o padrão), *All Stats Weighted Geomean* ou *All*. A fórmula aparece embaixo do seletor. Com *All*, os gráficos de índice e de desempenho relativo mostram as duas séries lado a lado, e o relatório traz as colunas dos dois; a ordem dos hardwares, a referência inicial e a tabela por jogo seguem o *All Stats Weighted Geomean*.
+6. Na seção **Overall**, marque em **Aggregation Formulas** um ou mais índices (o padrão é só o *Avg and 1% Low Avg Geomean*; pelo menos um fica sempre marcado). As fórmulas aparecem embaixo do título do gráfico *Aggregated Frame Rate*. Com mais de um, os gráficos de índice e de desempenho relativo mostram uma série por índice lado a lado, cada índice sempre com a mesma cor, e o relatório traz as colunas de todos; a ordem dos hardwares e a referência inicial seguem o primeiro marcado, na ordem da lista. Na seção **By Game**, os gráficos *Frame Rate Geomean* e de cada teste mostram só as métricas que entram em alguma das fórmulas marcadas, e o seletor **Metric Bars** escolhe como elas aparecem: *Side by Side* (padrão) põe uma barra para cada métrica; *Overlapped* põe as métricas numa barra só por hardware, com o Avg como a barra inteira e cada low por cima, do maior para o menor.
 7. Clique em **Report Performance** para copiar o relatório, ou no botão de download ao lado para baixá-lo em CSV.
 
 Os filtros e a fórmula escolhida continuam valendo ao voltar para a aba Files e carregar ou remover arquivos.
@@ -73,7 +73,7 @@ Os rótulos dos gráficos e do relatório mostram só as peças que variam entre
 
 A média geométrica faz cada jogo pesar o mesmo na média geral, mesmo que um rode a 300 FPS e outro a 60.
 
-Uma run com menos de 500 frames não tem frames suficientes para o 0,1% low, que fica como `NaN`. Esse `NaN` se propaga para a média da captura e para a do hardware, então capture por tempo suficiente. O índice *Avg and 1% Low Avg Geomean* não usa o 0,1% low e por isso não é afetado. Nos gráficos, um valor `NaN` fica sem barra; no relatório, aparece como `NaN`; no CSV da tabela, fica vazio.
+Uma run com menos de 500 frames não tem frames suficientes para o 0,1% low, que fica como `NaN`. Esse `NaN` se propaga para a média da captura e para a do hardware, então capture por tempo suficiente. Os índices *Avg and 1% Low Avg Geomean* e *Avg, 10% and 1% Low Weighted Geomean* não usam o 0,1% low e por isso não são afetados. Nos gráficos, um valor `NaN` fica sem barra; no relatório, aparece como `NaN`; no CSV da tabela, fica vazio.
 
 ### Lows pouco confiáveis
 
@@ -84,7 +84,7 @@ Um low é a média de poucos frames quando a run é curta: o 0,1% low de uma run
 | 1% low | 950 ou mais |
 | 0,1% low | 9500 ou mais (cerca de 95 s a 100 FPS) |
 
-Esses valores aparecem em itálico na tabela, a coluna *0.1% Low Frames* mostra quantos frames a run mais curta usa, e a aba Analysis avisa quais capturas dos gráficos são afetadas. O 0,1% low pesa 1 de 10 no *All Stats Weighted Geomean*; se ele não for confiável, prefira o *Avg and 1% Low Avg Geomean* ou grave runs mais longas.
+Esses valores aparecem em itálico na tabela, a coluna *0.1% Low Frames* mostra quantos frames a run mais curta usa, e a aba Analysis avisa quais capturas dos gráficos são afetadas. O 0,1% low pesa 1 de 10 no *All Stats Weighted Geomean* e no *Avg, 1% and 0.1% Low Weighted Geomean*; se ele não for confiável, prefira um índice que não o usa ou grave runs mais longas.
 
 ### Índice de desempenho
 
@@ -92,12 +92,14 @@ Esses valores aparecem em itálico na tabela, a coluna *0.1% Low Frames* mostra 
 | --- | --- | --- |
 | **All Stats Weighted Geomean** | `(Avg⁴ · 10%low³ · 1%low² · 0,1%low)^(1/10)` | Visão completa, com o FPS médio pesando mais e os lows mais extremos pesando menos. |
 | **Avg and 1% Low Avg Geomean** (padrão) | `√(Avg · 1%low)` | Índice mais simples, com média e fluidez com o mesmo peso. Não depende do 0,1% low, que é a métrica mais ruidosa. |
+| **Avg, 10% and 1% Low Weighted Geomean** | `(Avg⁴ · 10%low³ · 1%low²)^(1/9)` | Os pesos do *All Stats*, sem o 0,1% low. |
+| **Avg, 1% and 0.1% Low Weighted Geomean** | `(Avg^5,5 · 1%low^3,5 · 0,1%low)^(1/10)` | Sem o 10% low, com o FPS médio pesando mais e o 0,1% low menos. |
 
 O cálculo é `FrameRateStats.AggregatedFrameRate(pesos)`, que usa a média geométrica ponderada de `Statistics`. Métricas com peso zero ficam fora do cálculo. Para criar outro índice, basta adicionar uma instância em `AggregatedFrameRateWeights` e incluí-la em `AggregatedFrameRateWeights.All`.
 
 ### Relatório (Report Performance)
 
-O relatório tem uma linha por hardware, ordenadas pelo índice escolhido (com *All*, pelo *All Stats Weighted Geomean*), e a referência é o hardware com o maior valor nesse índice. As colunas são:
+O relatório tem uma linha por hardware, ordenadas pelo índice marcado (com mais de um, pelo primeiro, na ordem da lista), e a referência é o hardware com o maior valor nesse índice. As colunas são:
 
 1. `Model`: as peças que variam entre os hardwares.
 2. `Relative Performance (<índice>)` e `Aggregated Frame Rate (<índice>)`, para cada índice escolhido: o índice relativo à referência (3 casas decimais) e o valor do índice em FPS.
@@ -112,7 +114,7 @@ Os números são formatados na cultura atual, e o separador é `;`, o que o Exce
 | Projeto | Pasta | Descrição |
 | --- | --- | --- |
 | `FrameRateAnalyzer` | [FrameRateAnalyzer/](FrameRateAnalyzer/) | Biblioteca (.NET 11) com o domínio e a leitura dos arquivos. Não depende de interface. |
-| `FrameRateAnalyzer.Website` | [FrameRateAnalyzer.Website/](FrameRateAnalyzer.Website/) | Site em Blazor WebAssembly (.NET 11), com [MudBlazor](https://mudblazor.com/) e [Blazor-ApexCharts](https://github.com/apexcharts/Blazor-ApexCharts). |
+| `FrameRateAnalyzer.Website` | [FrameRateAnalyzer.Website/](FrameRateAnalyzer.Website/) | Site em Blazor WebAssembly (.NET 11), com [MudBlazor](https://mudblazor.com/) e gráficos do [Apache ECharts](https://echarts.apache.org/). |
 | `FrameRateAnalyzer.Tests` | [FrameRateAnalyzer.Tests/](FrameRateAnalyzer.Tests/) | Testes xUnit da biblioteca: cálculos, agrupamento por hardware, leitura do JSON e relatório. |
 
 ```text
@@ -144,12 +146,13 @@ FrameRateAnalyzer.Website/
 │   ├── FilesTab.razor                  # upload, tabela, remoção, exportação
 │   ├── CaptureSystemInfo.razor         # dados do sistema dos arquivos de uma captura (linha expandida)
 │   ├── AnalysisTab.razor               # filtros, avisos, gráficos, tabela por jogo e relatório
-│   ├── FrameRateChart.razor            # barras Avg/10%/1%/0,1% low
-│   ├── AggregatedFrameRateChart.razor  # valor de cada índice por hardware
-│   ├── RelativePerformanceChart.razor  # desempenho relativo por índice (clique muda a referência)
-│   ├── GamePerformanceTable.razor      # desempenho relativo por jogo, com seletor de referência
-│   ├── ChartValues.cs                  # converte as métricas para os gráficos (NaN vira barra vazia)
-│   ├── ChartTheme.cs                   # cores dos gráficos em cada tema
+│   ├── EChart.razor (+ .razor.js)      # componente genérico do ECharts
+│   ├── EChartOptions.cs                # barras horizontais, cores e formatos dos gráficos
+│   ├── ChartCard.razor                 # moldura com título dos gráficos
+│   ├── RelativePerformanceEChart.razor # desempenho relativo por índice (clique muda a referência)
+│   ├── AggregatedFrameRateEChart.razor # valor de cada índice por hardware
+│   ├── FrameRateEChart.razor           # barras Avg/10%/1%/0,1% low
+│   ├── GamePerformanceTable.razor      # desempenho relativo por jogo, com seletores de índice e referência
 │   ├── WarningHighlight.cs             # destaques de aviso que funcionam nos dois temas
 │   └── Download.cs                     # baixa CSV pelo navegador
 └── Layout/MainLayout.razor             # paletas clara e escura do MudBlazor

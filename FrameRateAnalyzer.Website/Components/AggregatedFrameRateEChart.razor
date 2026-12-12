@@ -1,0 +1,36 @@
+@inject ThemeState Theme
+
+@* FPS agregado de cada hardware (ECharts), uma série por conjunto de pesos, na ordem do primeiro. *@
+<ChartCard Title="@Title" Caption="@string.Join(" | ", Weights.Select(w => w.Formula))">
+    <EChart Option="option" Height="height" />
+</ChartCard>
+
+@code {
+    [Parameter]
+    public string Title { get; set; } = "Aggregated Frame Rate";
+
+    [Parameter, EditorRequired]
+    public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AggregatedFrameRateWeights> Weights { get; set; } = [AggregatedFrameRateWeights.AllStats];
+
+    private object option = new();
+
+    private int height;
+
+    protected override void OnInitialized()
+    {
+        List<FrameRateBenchmarkResult> ordered = BenchmarkResults
+            .OrderByDescending(r => r.Stats.AggregatedFrameRate(Weights[0]))
+            .ToList();
+
+        height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.WeightsBarThickness(Weights.Count));
+        option = EChartOptions.HorizontalBars(
+            ordered.Select(r => string.Join(" ", r.BenchmarkedParts)).ToList(),
+            Weights.Select(w => new EChartSeries(w.Name, ordered.Select(r => r.Stats.AggregatedFrameRate(w)).ToList())).ToList(),
+            EChartOptions.WeightsColors(Theme.IsDarkMode, Weights),
+            EChartOptions.WeightsBarThickness(Weights.Count),
+            EChartOptions.FixedOneFormat);
+    }
+}

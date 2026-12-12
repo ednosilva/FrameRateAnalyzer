@@ -1,0 +1,99 @@
+@inject ThemeState Theme
+
+@* Desempenho relativo (ECharts): uma série por conjunto de pesos. Cada série divide o FPS agregado de cada hardware
+   pelo FPS agregado da referência com os mesmos pesos. Clicar numa barra torna aquele hardware a referência. *@
+<ChartCard Title="@Title" Caption="@($"Reference: {Label(reference)}. Click a bar to change it.")">
+    <EChart Option="option" Height="height" OnClick="SelectReference" />
+</ChartCard>
+
+@code {
+    [Parameter]
+    public string Title { get; set; } = "Relative Performance";
+
+    [Parameter, EditorRequired]
+    public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
+
+    /// <summary>
+    /// Pesos exibidos, um por série. O primeiro define a ordem e a referência inicial (o maior FPS agregado).
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AggregatedFrameRateWeights> Weights { get; set; } = [AggregatedFrameRateWeights.AllStats];
+
+    private IList<FrameRateBenchmarkResult> ordered = [];
+
+    private FrameRateBenchmarkResult reference = null!;
+
+    private object option = new();
+
+    private int height;
+
+    private FrameRateBenchmarkResult initialReference = null!;
+
+    private double? initialMax;
+
+    protected override void OnInitialized()
+    {
+        // NaN fica por último, então um hardware sem o FPS agregado só vira referência se nenhum o tiver.
+        ordered = BenchmarkResults.OrderByDescending(r => r.Stats.AggregatedFrameRate(Weights[0])).ToList();
+        reference = ordered[0];
+        initialReference = reference;
+        height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.WeightsBarThickness(Weights.Count));
+
+        // Limite redondo do eixo com a referência inicial (10% acima do maior valor, arredondado).
+        double? max = EChartOptions.FiniteMax(Weights.SelectMany(w => ordered.Select(r => Relative(r, w))));
+        initialMax = max is { } m ? Math.Ceiling((m + 0.01) * 10) / 10 : null;
+
+        option = CreateOption();
+    }
+
+    private void SelectReference(int index)
+    {
+        if (index < 0 || index >= ordered.Count || ordered[index].Equals(reference))
+            return;
+
+        reference = ordered[index];
+        option = CreateOption();
+    }
+
+    private object CreateOption()
+    {
+        List<EChartSeries> series = Weights
+            .Select(w => new EChartSeries(w.Name, ordered.Select(r => Relative(r, w)).ToList()))
+            .ToList();
+
+        return EChartOptions.HorizontalBars(
+            ordered.Select(Label).ToList(),
+            series,
+            EChartOptions.WeightsColors(Theme.IsDarkMode, Weights),
+            EChartOptions.WeightsBarThickness(Weights.Count),
+            EChartOptions.PercentFormat,
+            EChartOptions.PercentAxisFormat,
+            AxisMax(series),
+            referenceLine: 1);
+    }
+
+    /// <summary>
+    /// Trocar a referência divide todos os valores de uma série pelo mesmo número. Dividindo também o limite do eixo,
+    /// as barras da primeira série ficam do mesmo tamanho; só os rótulos, o eixo e a linha de 100% mudam. As outras
+    /// séries só mudam quando a referência rende diferente em cada fórmula (a razão entre as séries muda de fato).
+    /// </summary>
+    private double? AxisMax(IList<EChartSeries> series)
+    {
+        double scale = Relative(initialReference, Weights[0]);
+
+        if (initialMax is not { } max || !double.IsFinite(scale) || scale <= 0)
+            return EChartOptions.FiniteMax(series.SelectMany(s => s.Values)) is { } m ? Math.Ceiling((m + 0.01) * 10) / 10 : null;
+
+        double scaledMax = max * scale;
+
+        // Se outra série passar do limite com a nova referência, abre espaço em vez de cortar a barra.
+        double? largest = EChartOptions.FiniteMax(series.SelectMany(s => s.Values));
+
+        return largest is { } l && l * 1.02 > scaledMax ? l * 1.02 : scaledMax;
+    }
+
+    private double Relative(FrameRateBenchmarkResult result, AggregatedFrameRateWeights weights) =>
+        result.Stats.AggregatedFrameRate(weights) / reference.Stats.AggregatedFrameRate(weights);
+
+    private static string Label(FrameRateBenchmarkResult result) => string.Join(" ", result.BenchmarkedParts);
+}
