@@ -37,7 +37,7 @@
         ordered = BenchmarkResults.OrderByDescending(r => r.Stats.AggregatedFrameRate(Weights[0])).ToList();
         reference = ordered[0];
         initialReference = reference;
-        height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.WeightsBarThickness(Weights.Count));
+        height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.ThickBar);
 
         // Limite do eixo com a referência inicial: o maior valor, para a barra mais longa ir até a borda.
         initialMax = EChartOptions.FiniteMax(Weights.SelectMany(w => ordered.Select(r => Relative(r, w))));
@@ -64,7 +64,7 @@
             ordered.Select(Label).ToList(),
             series,
             EChartOptions.WeightsColors(Theme.IsDarkMode, Weights),
-            EChartOptions.WeightsBarThickness(Weights.Count),
+            EChartOptions.ThickBar,
             EChartOptions.PercentFormat,
             EChartOptions.PercentAxisFormat,
             AxisMax(series),

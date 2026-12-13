@@ -20,32 +20,34 @@ internal static class EChartOptions
     public const string PercentAxisFormat = "fmt:percent0";
 
     /// <summary>
-    /// Espessura das barras lado a lado: nos gráficos de métricas (Frame Rate Geomean e por teste) e, com mais de
-    /// uma fórmula, no Relative Performance e no Aggregated Frame Rate.
+    /// Espessura das barras dos gráficos de métricas (Frame Rate Geomean e por teste) com as métricas lado a lado.
+    /// É o mínimo para o valor (fonte de 12 px) caber dentro da barra com folga.
     /// </summary>
     public const int ThinBar = 20;
 
     /// <summary>
-    /// Espessura das barras sobrepostas nos gráficos de métricas e, com uma fórmula só, das barras do Relative
-    /// Performance e do Aggregated Frame Rate.
+    /// Espessura das barras dos gráficos de métricas com as métricas sobrepostas e, sempre, das barras do Relative
+    /// Performance e do Aggregated Frame Rate (com qualquer número de fórmulas). 1,4 vez a <see cref="ThinBar"/>,
+    /// para a diferença entre as duas se notar.
     /// </summary>
-    public const int ThickBar = 24;
+    public const int ThickBar = 28;
 
     /// <summary>
-    /// Espessura das barras do Relative Performance e do Aggregated Frame Rate: grossas com uma série só, finas com
-    /// uma série por fórmula.
-    /// </summary>
-    public static int WeightsBarThickness(int weightsCount) => weightsCount > 1 ? ThinBar : ThickBar;
-
-    /// <summary>
-    /// Espaço entre barras da mesma categoria.
+    /// Espaço entre barras da mesma categoria: só separa as cores, sem desfazer o grupo.
     /// </summary>
     private const int BarGap = 2;
 
     /// <summary>
-    /// Espaço entre uma categoria (hardware) e a seguinte.
+    /// Espaço entre uma categoria (hardware) e a seguinte quando ela tem uma barra só (métricas sobrepostas ou uma
+    /// fórmula): a barra ocupa 70% da faixa de cada hardware. Múltiplo de 4, como os espaçamentos do MudBlazor.
     /// </summary>
-    private const int CategoryGap = 12;
+    private const int SingleBarCategoryGap = 12;
+
+    /// <summary>
+    /// Espaço entre uma categoria e a seguinte quando ela tem várias barras: da ordem de uma barra, bem maior que
+    /// <see cref="BarGap"/>, para cada hardware se ler como um grupo separado do próximo.
+    /// </summary>
+    private const int MultiBarCategoryGap = 24;
 
     /// <summary>
     /// Tamanho da fonte dos rótulos, eixos e legenda (o padrão do ECharts é 12). Os nomes dos hardwares usam 1 a
@@ -59,24 +61,28 @@ internal static class EChartOptions
     private const int LegendHeight = 50;
 
     /// <summary>
-    /// Margem à direita do grid, onde fica o rótulo da barra mais longa.
+    /// Margem à direita do grid. Os rótulos ficam dentro das barras, então a barra mais longa pode ir quase até a
+    /// borda do gráfico.
     /// </summary>
-    private const int LabelMargin = 52;
+    private const int RightMargin = 12;
 
     /// <summary>
-    /// Cores das quatro métricas: azuis para a média, quentes para os lows (piores frames).
+    /// Cores das quatro métricas: azuis para a média, quentes para os lows (piores frames). O ECharts escreve o valor
+    /// dentro da barra em escuro se a luminância da cor passar de 0,5, e em branco se não passar. No tema escuro,
+    /// todas as cores (aqui e em <see cref="WeightsColors(bool)"/>) ficam acima de 0,55, com os números em preto; no
+    /// claro, abaixo de 0,45, com os números em branco (por isso o amarelo do 1% low é um âmbar escuro).
     /// </summary>
     public static string[] MetricColors(bool isDarkMode) => isDarkMode
-        ? ["#2585d8", "#00b5a0", "#e8ac24", "#f05a3c"]
-        : ["#1769aa", "#008f83", "#d99a00", "#d8432e"];
+        ? ["#5aa7ec", "#2cc9b3", "#e8ac24", "#f47a5e"]
+        : ["#1769aa", "#008f83", "#a66b00", "#d8432e"];
 
     /// <summary>
     /// Cores das séries de FPS agregado, uma por conjunto de pesos, na ordem de
     /// <see cref="AggregatedFrameRateWeights.All"/>. A primeira é a mesma da média em <see cref="MetricColors"/>,
-    /// para os gráficos combinarem.
+    /// para os gráficos combinarem. As regras de luminância são as de <see cref="MetricColors"/>.
     /// </summary>
     public static string[] WeightsColors(bool isDarkMode) => isDarkMode
-        ? ["#2585d8", "#a78bfa", "#34d399", "#f472b6"]
+        ? ["#5aa7ec", "#a78bfa", "#34d399", "#f472b6"]
         : ["#1769aa", "#7c3aed", "#059669", "#db2777"];
 
     /// <summary>
@@ -105,12 +111,16 @@ internal static class EChartOptions
     /// <param name="overlap">Séries sobrepostas numa barra só por categoria (veja <see cref="HorizontalBars"/>).</param>
     public static int Height(int categoryCount, int seriesCount, int barThickness, bool overlap = false)
     {
-        int categoryHeight = overlap
+        bool singleBar = overlap || seriesCount <= 1;
+        int categoryHeight = singleBar
             ? barThickness
             : seriesCount * (barThickness + BarGap) - BarGap;
 
+        // A espessura das barras é fixa; o ECharts distribui a sobra da faixa de cada categoria como espaço entre elas.
+        int categoryGap = singleBar ? SingleBarCategoryGap : MultiBarCategoryGap;
+
         // Legenda (ou margem) em cima, eixo de valores embaixo.
-        return (seriesCount > 1 ? LegendHeight : 16) + 40 + categoryCount * (categoryHeight + CategoryGap);
+        return (seriesCount > 1 ? LegendHeight : 16) + 40 + categoryCount * (categoryHeight + categoryGap);
     }
 
     /// <summary>
@@ -129,7 +139,9 @@ internal static class EChartOptions
     }
 
     /// <summary>
-    /// Barras horizontais, uma categoria por linha (a primeira em cima), com o valor na ponta de cada barra.
+    /// Barras horizontais, uma categoria por linha (a primeira em cima), com o valor dentro da barra, na ponta. Uma
+    /// barra curta demais para o valor o tem logo à direita, fora dela, ou, se as barras forem sobrepostas, sem
+    /// rótulo (veja <c>EChart.razor.js</c>, que mede as barras e os textos).
     /// </summary>
     /// <param name="barThickness">Espessura de cada barra; use a mesma passada a <see cref="Height"/>.</param>
     /// <param name="format">Formato dos rótulos e do tooltip.</param>
@@ -137,8 +149,8 @@ internal static class EChartOptions
     /// <param name="referenceLine">Valor onde desenhar uma linha tracejada de referência (nulo = nenhuma).</param>
     /// <param name="overlap">
     /// Desenha as séries umas sobre as outras, numa barra só por categoria, cada uma por cima da anterior. Serve
-    /// quando cada série é menor que a anterior (Avg, 10%, 1% e 0,1% low): todas ficam visíveis. O valor da primeira
-    /// fica fora da barra; os das outras, dentro, na ponta de cada uma, e os que se sobrepõem são escondidos.
+    /// quando cada série é menor que a anterior (Avg, 10%, 1% e 0,1% low): todas ficam visíveis. O valor de cada uma
+    /// fica na ponta dela; quando dois se sobrepõem, o da série menor é escondido (o do Avg nunca some).
     /// </param>
     public static object HorizontalBars(
         IReadOnlyList<string> categories,
@@ -154,7 +166,7 @@ internal static class EChartOptions
         bool hasLegend = series.Count > 1;
 
         // Sem limite fixo, o ECharts arredondaria o eixo para cima (100 para 94,7), deixando folga à direita da
-        // barra mais longa; o limite no maior valor faz ela ir até a borda, com o rótulo na margem do grid.
+        // barra mais longa; o limite no maior valor faz ela ir até a borda.
         max ??= FiniteMax(series.SelectMany(s => s.Values));
 
         return new
@@ -180,8 +192,7 @@ internal static class EChartOptions
                 valueFormatter = format,
                 textStyle = new { fontSize = FontSize + 2 }
             },
-            // A margem direita só precisa caber o rótulo da barra mais longa ("100.0%").
-            grid = new { left = 8, right = LabelMargin, top = hasLegend ? LegendHeight - 4 : 8, bottom = 8, containLabel = true },
+            grid = new { left = 8, right = RightMargin, top = hasLegend ? LegendHeight - 4 : 8, bottom = 8, containLabel = true },
             xAxis = new
             {
                 type = "value",
@@ -217,7 +228,7 @@ internal static class EChartOptions
                 label = new
                 {
                     show = true,
-                    position = overlap && i > 0 ? "insideRight" : "right",
+                    position = "insideRight",
                     formatter = format,
                     fontSize = FontSize,
                     fontWeight = 600
