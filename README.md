@@ -54,7 +54,7 @@ Para que as comparações funcionem:
 3. Confira a tabela, que mostra tudo o que foi carregado. Linhas destacadas têm runs inconsistentes; valores em itálico são lows com poucos frames. Expanda uma linha (seta à esquerda) para ver os dados do sistema dos arquivos dela. O ícone de lixeira remove a captura, e **Remove All** remove todas. **Export CSV** baixa a tabela.
 4. Abra a aba **Analysis** (ela fica desabilitada até haver capturas) para ver os gráficos. Avisos no topo listam os testes que ficaram fora da média geral e as capturas com lows pouco confiáveis. Abaixo deles há duas seções: **Overall**, com os índices gerais, e **By Game**, com as métricas e o desempenho teste a teste.
 5. Se quiser, use os filtros **Games** e **Graphic Settings** para comparar só alguns jogos ou configurações (por exemplo, todos os testes em `Ultra 1440p`). Os dois aceitam mais de um item; sem nada marcado, valem todos. A média geral e o relatório são recalculados com o que estiver filtrado.
-6. Na seção **Overall**, marque em **Aggregation Formulas** um ou mais índices (o padrão é só o *Avg and 1% Low Avg Geomean*; pelo menos um fica sempre marcado). As fórmulas aparecem embaixo do título do gráfico *Aggregated Frame Rate*. Com mais de um, os gráficos de índice e de desempenho relativo mostram uma série por índice lado a lado, cada índice sempre com a mesma cor, e o relatório traz as colunas de todos; a ordem dos hardwares e a referência inicial seguem o primeiro marcado, na ordem da lista. Na seção **By Game**, os gráficos *Frame Rate Geomean* e de cada teste mostram só as métricas que entram em alguma das fórmulas marcadas, e o seletor **Metric Bars** escolhe como elas aparecem: *Side by Side* põe uma barra para cada métrica; *Overlapped* (padrão) põe as métricas numa barra só por hardware, com o Avg como a barra inteira e cada low por cima, do maior para o menor.
+6. Na seção **Overall**, marque em **Aggregation Formulas** um ou mais índices (o padrão é só o *Avg and 1% Low Weighted Geomean*; pelo menos um fica sempre marcado). As fórmulas aparecem embaixo do título do gráfico *Aggregated Frame Rate*. Com mais de um, os gráficos de índice e de desempenho relativo mostram uma série por índice lado a lado, cada índice sempre com a mesma cor, e o relatório traz as colunas de todos; a ordem dos hardwares e a referência inicial seguem o primeiro marcado, na ordem da lista. Na seção **By Game**, os gráficos *Frame Rate Geomean* e de cada teste mostram só as métricas que entram em alguma das fórmulas marcadas, e o seletor **Metric Bars** escolhe como elas aparecem: *Side by Side* põe uma barra para cada métrica; *Overlapped* (padrão) põe as métricas numa barra só por hardware, com o Avg como a barra inteira e cada low por cima, do maior para o menor.
 7. Clique em **Report Performance** para copiar o relatório, ou no botão de download ao lado para baixá-lo em CSV.
 
 Os filtros e a fórmula escolhida continuam valendo ao voltar para a aba Files e carregar ou remover arquivos.
@@ -73,7 +73,7 @@ Os rótulos dos gráficos e do relatório mostram só as peças que variam entre
 
 A média geométrica faz cada jogo pesar o mesmo na média geral, mesmo que um rode a 300 FPS e outro a 60.
 
-Uma run com menos de 500 frames não tem frames suficientes para o 0,1% low, que fica como `NaN`. Esse `NaN` se propaga para a média da captura e para a do hardware, então capture por tempo suficiente. Os índices *Avg and 1% Low Avg Geomean* e *Avg, 10% and 1% Low Weighted Geomean* não usam o 0,1% low e por isso não são afetados. Nos gráficos, um valor `NaN` fica sem barra; no relatório, aparece como `NaN`; no CSV da tabela, fica vazio.
+Uma run com menos de 500 frames não tem frames suficientes para o 0,1% low, que fica como `NaN`. Esse `NaN` se propaga para a média da captura e para a do hardware, então capture por tempo suficiente. Os índices *Avg and 1% Low Weighted Geomean* e *Avg, 10% and 1% Low Weighted Geomean* não usam o 0,1% low e por isso não são afetados. Nos gráficos, um valor `NaN` fica sem barra; no relatório, aparece como `NaN`; no CSV da tabela, fica vazio.
 
 ### Lows pouco confiáveis
 
@@ -84,16 +84,20 @@ Um low é a média de poucos frames quando a run é curta: o 0,1% low de uma run
 | 1% low | 950 ou mais |
 | 0,1% low | 9500 ou mais (cerca de 95 s a 100 FPS) |
 
-Esses valores aparecem em itálico na tabela, a coluna *0.1% Low Frames* mostra quantos frames a run mais curta usa, e a aba Analysis avisa quais capturas dos gráficos são afetadas. O 0,1% low pesa 1 de 10 no *All Stats Weighted Geomean* e no *Avg, 1% and 0.1% Low Weighted Geomean*; se ele não for confiável, prefira um índice que não o usa ou grave runs mais longas.
+Esses valores aparecem em itálico na tabela, a coluna *0.1% Low Frames* mostra quantos frames a run mais curta usa, e a aba Analysis avisa quais capturas dos gráficos são afetadas. O 0,1% low responde por 14% dos pesos no *All Stats Weighted Geomean* e por 19% no *Avg, 1% and 0.1% Low Weighted Geomean*; se ele não for confiável, prefira um índice que não o usa ou grave runs mais longas.
 
 ### Índice de desempenho
 
 | Índice | Fórmula | Quando usar |
 | --- | --- | --- |
-| **All Stats Weighted Geomean** | `(Avg⁴ · 10%low³ · 1%low² · 0,1%low)^(1/10)` | Visão completa, com o FPS médio pesando mais e os lows mais extremos pesando menos. |
-| **Avg and 1% Low Avg Geomean** (padrão) | `√(Avg · 1%low)` | Índice mais simples, com média e fluidez com o mesmo peso. Não depende do 0,1% low, que é a métrica mais ruidosa. |
-| **Avg, 10% and 1% Low Weighted Geomean** | `(Avg⁴ · 10%low³ · 1%low²)^(1/9)` | Os pesos do *All Stats*, sem o 0,1% low. |
-| **Avg, 1% and 0.1% Low Weighted Geomean** | `(Avg^5,5 · 1%low^3,5 · 0,1%low)^(1/10)` | Sem o 10% low, com o FPS médio pesando mais e o 0,1% low menos. |
+Todos os índices usam os mesmos pesos para cada métrica e só diferem em quais métricas incluem. O peso é `√2^(log₁₀ do percentil)`, contando a média como 100%: Avg 2, 10% low √2 (≈ 1,41), 1% low 1 e 0,1% low √½ (≈ 0,71). Cada década a menos no percentil divide o peso por √2, então os lows mais extremos, que são também os mais ruidosos, pesam menos. Como os pesos não mudam de um índice para outro, a diferença entre dois índices mostra só o efeito de incluir ou tirar uma métrica.
+
+| Índice | Fórmula | Quando usar |
+| --- | --- | --- |
+| **Avg and 1% Low Weighted Geomean** (padrão) | `(Avg² · 1%low)^(1/3)` | Índice mais simples, com a média pesando o dobro do 1% low. Não depende do 0,1% low, que é a métrica mais ruidosa. |
+| **Avg, 10% and 1% Low Weighted Geomean** | `(Avg² · 10%low^√2 · 1%low)^(1/(3 + √2))` | Acrescenta o 10% low, sem o 0,1% low. |
+| **Avg, 1% and 0.1% Low Weighted Geomean** | `(Avg² · 1%low · 0,1%low^√½)^(1/(3 + √½))` | Acrescenta o 0,1% low, para dar peso aos engasgos raros. |
+| **All Stats Weighted Geomean** | `(Avg² · 10%low^√2 · 1%low · 0,1%low^√½)^(1/(3 + √2 + √½))` | Visão completa, com as quatro métricas (Avg 39%, 10% low 28%, 1% low 20%, 0,1% low 14% dos pesos). |
 
 O cálculo é `FrameRateStats.AggregatedFrameRate(pesos)`, que usa a média geométrica ponderada de `Statistics`. Métricas com peso zero ficam fora do cálculo. Para criar outro índice, basta adicionar uma instância em `AggregatedFrameRateWeights` e incluí-la em `AggregatedFrameRateWeights.All`.
 

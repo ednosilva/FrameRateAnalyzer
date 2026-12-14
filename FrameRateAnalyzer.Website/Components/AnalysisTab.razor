@@ -74,7 +74,9 @@
         <MudAlert Severity="Severity.Warning" Dense>
             O 0,1% low usa menos de @FrameCaptureRun.MinReliableLowFrameCount frames por run em @unreliableZeroPointOne.Count de
             @groupedCaptureCount capturas (@DescribeCaptures(unreliableZeroPointOne)), então um único engasgo muda bastante o valor.
-            Ele pesa 1 de 10 no @AggregatedFrameRateWeights.AllStats.Name e no
+            Ele responde por @AggregatedFrameRateWeights.AllStats.ZeroPointOnePercentLowShare.ToString("P0") dos pesos no
+            @AggregatedFrameRateWeights.AllStats.Name e por
+            @AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow.ZeroPointOnePercentLowShare.ToString("P0") no
             @AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow.Name; o
             @AggregatedFrameRateWeights.AverageAndOnePercentLow.Name e o
             @AggregatedFrameRateWeights.AverageTenAndOnePercentLow.Name não o usam. Para um 0,1% low confiável, grave runs com pelo menos 9500 frames.

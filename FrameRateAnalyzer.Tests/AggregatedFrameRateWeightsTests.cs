@@ -24,29 +24,33 @@ public class AggregatedFrameRateWeightsTests
     }
 
     [Fact]
-    public void AverageTenAndOnePercentLow_IgnoresZeroPointOnePercentLow_WithWeights4_3_2()
+    public void StandardWeights_AreSquareRootOfTwoToTheLog10OfThePercentile()
     {
-        AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageTenAndOnePercentLow;
-
-        Assert.Equal((4.0, 3.0, 2.0, 0.0),
-            (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
+        // Avg conta como 100% (log₁₀ = 2), 10% → 1, 1% → 0, 0,1% → -1.
+        Assert.Equal(Math.Pow(Math.Sqrt(2), 2), AggregatedFrameRateWeights.StandardAverageWeight, 12);
+        Assert.Equal(Math.Pow(Math.Sqrt(2), 1), AggregatedFrameRateWeights.StandardTenPercentLowWeight, 12);
+        Assert.Equal(Math.Pow(Math.Sqrt(2), 0), AggregatedFrameRateWeights.StandardOnePercentLowWeight, 12);
+        Assert.Equal(Math.Pow(Math.Sqrt(2), -1), AggregatedFrameRateWeights.StandardZeroPointOnePercentLowWeight, 12);
     }
 
     [Fact]
-    public void AverageOneAndZeroPointOnePercentLow_IgnoresTenPercentLow_WithWeights55_35_1()
+    public void All_UseTheStandardWeightOrZeroForEachMetric()
     {
-        AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow;
-
-        Assert.Equal((5.5, 0.0, 3.5, 1.0),
-            (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
+        foreach (AggregatedFrameRateWeights weights in AggregatedFrameRateWeights.All)
+        {
+            Assert.Contains(weights.Average, new[] { 0, AggregatedFrameRateWeights.StandardAverageWeight });
+            Assert.Contains(weights.TenPercentLowAverage, new[] { 0, AggregatedFrameRateWeights.StandardTenPercentLowWeight });
+            Assert.Contains(weights.OnePercentLowAverage, new[] { 0, AggregatedFrameRateWeights.StandardOnePercentLowWeight });
+            Assert.Contains(weights.ZeroPointOnePercentLowAverage, new[] { 0, AggregatedFrameRateWeights.StandardZeroPointOnePercentLowWeight });
+        }
     }
 
     [Fact]
-    public void AllStats_WeightsAreFourThreeTwoOne()
+    public void AllStats_UsesEveryMetric()
     {
         AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AllStats;
 
-        Assert.Equal((4.0, 3.0, 2.0, 1.0),
+        Assert.Equal((2.0, Math.Sqrt(2), 1.0, Math.Sqrt(0.5)),
             (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
     }
 
@@ -55,8 +59,33 @@ public class AggregatedFrameRateWeightsTests
     {
         AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageAndOnePercentLow;
 
-        Assert.Equal((1.0, 0.0, 1.0, 0.0),
+        Assert.Equal((2.0, 0.0, 1.0, 0.0),
             (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
+    }
+
+    [Fact]
+    public void AverageTenAndOnePercentLow_IgnoresZeroPointOnePercentLow()
+    {
+        AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageTenAndOnePercentLow;
+
+        Assert.Equal((2.0, Math.Sqrt(2), 1.0, 0.0),
+            (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
+    }
+
+    [Fact]
+    public void AverageOneAndZeroPointOnePercentLow_IgnoresTenPercentLow()
+    {
+        AggregatedFrameRateWeights weights = AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow;
+
+        Assert.Equal((2.0, 0.0, 1.0, Math.Sqrt(0.5)),
+            (weights.Average, weights.TenPercentLowAverage, weights.OnePercentLowAverage, weights.ZeroPointOnePercentLowAverage));
+    }
+
+    [Fact]
+    public void ZeroPointOnePercentLowShare_IsItsFractionOfTheTotalWeight()
+    {
+        Assert.Equal(Math.Sqrt(0.5) / (3 + Math.Sqrt(2) + Math.Sqrt(0.5)), AggregatedFrameRateWeights.AllStats.ZeroPointOnePercentLowShare, 12);
+        Assert.Equal(0.0, AggregatedFrameRateWeights.AverageAndOnePercentLow.ZeroPointOnePercentLowShare);
     }
 
     [Fact]

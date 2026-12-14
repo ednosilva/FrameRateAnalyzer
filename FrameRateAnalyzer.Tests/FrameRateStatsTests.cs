@@ -7,35 +7,38 @@ public class FrameRateStatsTests
     private static readonly FrameRateStats Fast = new(100, 80, 50, 40);
     private static readonly FrameRateStats Slow = new(90, 60, 30, 20);
 
+    private static readonly double Sqrt2 = Math.Sqrt(2);
+    private static readonly double SqrtHalf = Math.Sqrt(0.5);
+
     [Fact]
-    public void AggregatedFrameRate_AllStats_UsesWeights4321()
+    public void AggregatedFrameRate_AllStats_UsesWeights2_Sqrt2_1_SqrtHalf()
     {
-        double expected = Math.Pow(Math.Pow(100, 4) * Math.Pow(80, 3) * Math.Pow(50, 2) * 40, 1.0 / 10);
+        double expected = Math.Pow(Math.Pow(100, 2) * Math.Pow(80, Sqrt2) * 50 * Math.Pow(40, SqrtHalf), 1 / (3 + Sqrt2 + SqrtHalf));
 
         Assert.Equal(expected, Fast.AggregatedFrameRate(AggregatedFrameRateWeights.AllStats), 9);
     }
 
     [Fact]
-    public void AggregatedFrameRate_AverageAndOnePercentLow_IsSquareRootOfProduct()
+    public void AggregatedFrameRate_AverageAndOnePercentLow_UsesWeights2_1()
     {
-        var stats = new FrameRateStats(100, 70, 25, 10);
+        var stats = new FrameRateStats(100, 70, 12.5, 10);
 
+        // (100² · 12,5)^(1/3) = 125000^(1/3) = 50
         Assert.Equal(50.0, stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageAndOnePercentLow), 9);
     }
 
     [Fact]
-    public void AggregatedFrameRate_AverageTenAndOnePercentLow_UsesWeights4_3_2()
+    public void AggregatedFrameRate_AverageTenAndOnePercentLow_UsesWeights2_Sqrt2_1()
     {
-        var stats = new FrameRateStats(64, 32, 8, 4);
+        double expected = Math.Pow(Math.Pow(100, 2) * Math.Pow(80, Sqrt2) * 50, 1 / (3 + Sqrt2));
 
-        // ((2⁶)⁴ · (2⁵)³ · (2³)²)^(1/9) = (2^(24 + 15 + 6))^(1/9) = 2⁵
-        Assert.Equal(32.0, stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageTenAndOnePercentLow), 9);
+        Assert.Equal(expected, Fast.AggregatedFrameRate(AggregatedFrameRateWeights.AverageTenAndOnePercentLow), 9);
     }
 
     [Fact]
-    public void AggregatedFrameRate_AverageOneAndZeroPointOnePercentLow_UsesWeights55_35_1()
+    public void AggregatedFrameRate_AverageOneAndZeroPointOnePercentLow_UsesWeights2_1_SqrtHalf()
     {
-        double expected = Math.Pow(Math.Pow(100, 5.5) * Math.Pow(50, 3.5) * 40, 1.0 / 10);
+        double expected = Math.Pow(Math.Pow(100, 2) * 50 * Math.Pow(40, SqrtHalf), 1 / (3 + SqrtHalf));
 
         Assert.Equal(expected, Fast.AggregatedFrameRate(AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow), 9);
     }
@@ -55,8 +58,8 @@ public class FrameRateStatsTests
         var stats = new FrameRateStats(100, 80, 50, double.NaN);
 
         Assert.True(double.IsNaN(stats.AggregatedFrameRate(AggregatedFrameRateWeights.AllStats)));
-        Assert.Equal(Math.Sqrt(100 * 50), stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageAndOnePercentLow), 9);
-        Assert.Equal(Math.Pow(Math.Pow(100, 4) * Math.Pow(80, 3) * Math.Pow(50, 2), 1.0 / 9), stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageTenAndOnePercentLow), 9);
+        Assert.Equal(Math.Pow(100 * 100 * 50, 1.0 / 3), stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageAndOnePercentLow), 9);
+        Assert.Equal(Math.Pow(Math.Pow(100, 2) * Math.Pow(80, Sqrt2) * 50, 1 / (3 + Sqrt2)), stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageTenAndOnePercentLow), 9);
         Assert.True(double.IsNaN(stats.AggregatedFrameRate(AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow)));
     }
 
