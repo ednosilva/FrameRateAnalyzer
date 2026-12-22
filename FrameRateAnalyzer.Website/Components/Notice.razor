@@ -1,0 +1,54 @@
+@* Aviso de uma linha: o essencial sempre à vista e, se houver, o detalhe ao expandir (um <details> nativo, que já
+   funciona pelo teclado). Todos os avisos da tela Analysis usam este componente, para terem a mesma aparência. *@
+@if (ChildContent is null)
+{
+    <div class="notice @SeverityClass" role="@(Severity == NoticeSeverity.Error ? "alert" : null)">
+        <div class="line">
+            <MudIcon Icon="@Icon" Size="Size.Small" Class="notice-icon" />
+            <span class="text"><b>@Title</b> @Summary</span>
+        </div>
+    </div>
+}
+else
+{
+    <details class="notice @SeverityClass">
+        <summary class="line">
+            <MudIcon Icon="@Icon" Size="Size.Small" Class="notice-icon" />
+            <span class="text"><b>@Title</b> @Summary</span>
+            <span class="more">Details</span>
+        </summary>
+        <div class="body">@ChildContent</div>
+    </details>
+}
+
+@code {
+    [Parameter]
+    public NoticeSeverity Severity { get; set; } = NoticeSeverity.Warning;
+
+    /// <summary>
+    /// Começo da frase, em negrito: o que aconteceu ("0.1% low is unreliable").
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>
+    /// Resto da linha: onde ou quanto ("in 4 of 12 captures.").
+    /// </summary>
+    [Parameter]
+    public string? Summary { get; set; }
+
+    /// <summary>
+    /// Detalhe mostrado ao expandir; sem ele, o aviso não expande.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string SeverityClass => Severity.ToString().ToLowerInvariant();
+
+    private string Icon => Severity switch
+    {
+        NoticeSeverity.Error => Icons.Material.Outlined.ErrorOutline,
+        NoticeSeverity.Info => Icons.Material.Outlined.Info,
+        _ => Icons.Material.Outlined.WarningAmber
+    };
+}

@@ -1,4 +1,5 @@
 using FrameRateAnalyzer.Domain;
+using FrameRateAnalyzer.Website.Services;
 
 namespace FrameRateAnalyzer.Website.Components;
 
@@ -58,7 +59,17 @@ internal static class EChartOptions
     /// <summary>
     /// Espaço reservado para a legenda, no topo dos gráficos com mais de uma série.
     /// </summary>
-    private const int LegendHeight = 50;
+    private const int LegendHeight = 40;
+
+    /// <summary>
+    /// Largura máxima dos nomes dos hardwares no eixo; acima dela, o nome quebra em linhas.
+    /// </summary>
+    private const int MaxCategoryLabelWidth = 180;
+
+    /// <summary>
+    /// Espaço acima do grid para o rótulo "Reference" da linha de referência, quando não há legenda.
+    /// </summary>
+    private const int ReferenceLabelHeight = 22;
 
     /// <summary>
     /// Margem à direita do grid. Os rótulos ficam dentro das barras, então a barra mais longa pode ir quase até a
@@ -109,7 +120,8 @@ internal static class EChartOptions
     /// </summary>
     /// <param name="barThickness">Espessura de cada barra (<see cref="ThinBar"/> ou <see cref="ThickBar"/>).</param>
     /// <param name="overlap">Séries sobrepostas numa barra só por categoria (veja <see cref="HorizontalBars"/>).</param>
-    public static int Height(int categoryCount, int seriesCount, int barThickness, bool overlap = false)
+    /// <param name="referenceLine">O gráfico tem linha de referência (com rótulo em cima; veja <see cref="HorizontalBars"/>).</param>
+    public static int Height(int categoryCount, int seriesCount, int barThickness, bool overlap = false, bool referenceLine = false)
     {
         bool singleBar = overlap || seriesCount <= 1;
         int categoryHeight = singleBar
@@ -119,9 +131,15 @@ internal static class EChartOptions
         // A espessura das barras é fixa; o ECharts distribui a sobra da faixa de cada categoria como espaço entre elas.
         int categoryGap = singleBar ? SingleBarCategoryGap : MultiBarCategoryGap;
 
-        // Legenda (ou margem) em cima, eixo de valores embaixo.
-        return (seriesCount > 1 ? LegendHeight : 16) + 40 + categoryCount * (categoryHeight + categoryGap);
+        // Legenda (ou margem, ou o rótulo da referência) em cima, eixo de valores embaixo.
+        return TopMargin(seriesCount > 1, referenceLine) + 48 + categoryCount * (categoryHeight + categoryGap);
     }
+
+    /// <summary>
+    /// Espaço entre o topo do gráfico e o grid: a legenda, se houver; senão, o rótulo da referência ou uma margem.
+    /// </summary>
+    private static int TopMargin(bool hasLegend, bool referenceLine) =>
+        hasLegend ? LegendHeight : referenceLine ? ReferenceLabelHeight : 8;
 
     /// <summary>
     /// <c>NaN</c> e infinitos não existem em JSON; viram <c>null</c>, que o ECharts desenha como barra vazia.
@@ -172,14 +190,16 @@ internal static class EChartOptions
         return new
         {
             color = colors,
-            textStyle = new { fontFamily = "Roboto, 'Open Sans', sans-serif", fontSize = FontSize },
+            textStyle = new { fontFamily = $"'{AppTheme.FontFamily}', system-ui, sans-serif", fontSize = FontSize },
             animationDuration = 500,
             // Ao trocar a referência do Relative Performance, as barras não devem deslizar até a nova posição.
             animationDurationUpdate = 0,
+            // Alinhada à esquerda, sob o título do cartão.
             legend = new
             {
                 show = hasLegend,
                 top = 0,
+                left = 0,
                 icon = "roundRect",
                 itemWidth = 16,
                 itemHeight = 12,
@@ -192,7 +212,8 @@ internal static class EChartOptions
                 valueFormatter = format,
                 textStyle = new { fontSize = FontSize + 2 }
             },
-            grid = new { left = 8, right = RightMargin, top = hasLegend ? LegendHeight - 4 : 8, bottom = 8, containLabel = true },
+            // À esquerda, 8 px: com menos, o containLabel cortava a primeira letra dos nomes dos hardwares.
+            grid = new { left = 8, right = RightMargin, top = TopMargin(hasLegend, referenceLine is not null), bottom = 8, containLabel = true },
             xAxis = new
             {
                 type = "value",
@@ -205,7 +226,8 @@ internal static class EChartOptions
                     fontSize = FontSize,
                     showMaxLabel = max is null ? (bool?)null : false
                 },
-                splitLine = new { lineStyle = new { type = "dashed", opacity = 0.6 } }
+                // Grade leve: tracejada e com a cor das linhas do site (EChart.razor.js).
+                splitLine = new { lineStyle = new { type = "dashed" } }
             },
             yAxis = new
             {
@@ -213,7 +235,8 @@ internal static class EChartOptions
                 inverse = true,
                 data = categories,
                 axisTick = new { show = false },
-                axisLabel = new { fontSize = FontSize + 1, fontWeight = 500 }
+                // Nomes longos (várias peças no rótulo) quebram em linhas, em vez de espremer o gráfico.
+                axisLabel = new { fontSize = FontSize + 1, width = MaxCategoryLabelWidth, overflow = "break", lineHeight = FontSize + 4 }
             },
             series = series.Select((s, i) => new
             {
@@ -240,7 +263,16 @@ internal static class EChartOptions
                         silent = true,
                         symbol = "none",
                         data = new[] { new { xAxis = line } },
-                        label = new { show = false },
+                        // "Reference" acima da linha, terminando nela: a linha costuma ficar na borda direita. Com o
+                        // eixo das categorias invertido (inverse), o começo ("start") da linha é o alto.
+                        label = new
+                        {
+                            show = true,
+                            position = "start",
+                            formatter = "Reference",
+                            align = "right",
+                            fontSize = FontSize - 1
+                        },
                         lineStyle = new { type = "dashed", width = 1.5 }
                     }
                     : null

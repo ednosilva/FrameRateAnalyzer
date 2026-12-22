@@ -1,0 +1,100 @@
+@* Resumo no topo da tela Analysis, a primeira coisa que se lê: o hardware mais rápido no FPS agregado da primeira
+   fórmula escolhida, quanto ele fica à frente dos outros, e a lista de todos com o FPS e a diferença para ele. *@
+@if (ranked.Count > 0 && double.IsFinite(Fps(ranked[0])))
+{
+    <section class="summary" aria-label="Summary">
+        <div class="lead">
+            <div class="eyebrow">@(ranked.Count > 1 ? "Fastest overall" : "Overall") · @Weights.Name</div>
+            <h1>@Label(ranked[0])</h1>
+            <p>@Sentence</p>
+        </div>
+        @if (ranked.Count > 1)
+        {
+            <div class="rank tabular-nums">
+                @foreach (FrameRateCaptureGroup group in ranked)
+                {
+                    bool fastest = group == ranked[0];
+
+                    <span class="name">@Label(group)</span>
+                    <span class="fps">@FormatFps(Fps(group)) FPS</span>
+                    <span class="diff">@(fastest ? "fastest" : FormatDiff(Fps(group) / Fps(ranked[0]) - 1))</span>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IList<FrameRateCaptureGroup> CaptureGroups { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<IFrameRateBenchmarkResult, IList<string>> BenchmarkedPartsSelector { get; set; } = _ => [];
+
+    /// <summary>
+    /// Pesos do FPS agregado usado no resumo: os primeiros escolhidos, os mesmos da ordem dos gráficos.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public AggregatedFrameRateWeights Weights { get; set; } = AggregatedFrameRateWeights.All[0];
+
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private IList<FrameRateCaptureGroup> ranked = [];
+
+    protected override void OnParametersSet()
+    {
+        // NaN fica por último na ordenação.
+        ranked = CaptureGroups.OrderByDescending(Fps).ToList();
+    }
+
+    private double Fps(FrameRateCaptureGroup group) => group.Stats.AggregatedFrameRate(Weights);
+
+    private string Label(FrameRateCaptureGroup group) => string.Join(" ", BenchmarkedPartsSelector(group));
+
+    private string Tests
+    {
+        get
+        {
+            int tests = ranked[0].Captures.Count;
+            return tests == 1 ? "the one test" : string.Create(Invariant, $"the {tests} tests");
+        }
+    }
+
+    /// <summary>
+    /// Até três outros hardwares, a diferença para cada um; com mais, para o segundo e para o último.
+    /// </summary>
+    private string Sentence
+    {
+        get
+        {
+            FrameRateCaptureGroup lead = ranked[0];
+
+            if (ranked.Count == 1)
+            {
+                return string.Create(Invariant,
+                    $"{FormatFps(Fps(lead))} FPS over {Tests} loaded. Load captures from another configuration to compare.");
+            }
+
+            string Ahead(FrameRateCaptureGroup other) => $"{FormatPercent(Fps(lead) / Fps(other) - 1)} ahead of {Label(other)}";
+
+            IList<FrameRateCaptureGroup> others = ranked.Skip(1).ToList();
+            string scope = ranked.Count == 2 ? $"over {Tests} both configurations ran." : $"over {Tests} every configuration ran.";
+
+            if (others.Count <= 3)
+                return $"{JoinAnd(others.Select(Ahead).ToList())}, {scope}";
+
+            return $"{Ahead(others[0])}, the next fastest, and {Ahead(others[^1])}, the slowest of {ranked.Count}, {scope}";
+        }
+    }
+
+    private static string JoinAnd(IList<string> parts) =>
+        parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts.Take(parts.Count - 1))} and {parts[^1]}";
+
+    private static string FormatFps(double fps) => double.IsFinite(fps) ? fps.ToString("F1", Invariant) : "—";
+
+    private static string FormatPercent(double ratio) =>
+        double.IsFinite(ratio) ? (ratio * 100).ToString("F1", Invariant) + "%" : "—";
+
+    private static string FormatDiff(double ratio) =>
+        double.IsFinite(ratio) ? (ratio < 0 ? "−" : "+") + (Math.Abs(ratio) * 100).ToString("F1", Invariant) + "%" : "—";
+}

@@ -1,0 +1,30 @@
+.chart-card {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 18px 20px 12px;
+    background: var(--mud-palette-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+}
+
+h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.caption {
+    margin: 2px 0 0;
+    font-size: 0.8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.plot {
+    margin-top: 10px;
+}
+
+@media (max-width: 599.98px) {
+    .chart-card {
+        padding: 14px 12px 8px;
+    }
+}

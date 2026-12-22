@@ -38,9 +38,10 @@ public class CaptureSession
     public IList<string> ExcludedGameContexts { get; private set; } = [];
 
     /// <summary>
-    /// Por que não há grupos (nenhum teste em comum entre os hardwares), ou null.
+    /// Nenhum teste foi feito em todos os hardwares (filtrados), então não há grupos para comparar. A tela mostra o
+    /// próprio texto, em inglês; a mensagem da exceção, em português, fica para quem depura.
     /// </summary>
-    public string? GroupingError { get; private set; }
+    public bool NoCommonTests { get; private set; }
 
     public IReadOnlyList<string> Games { get; private set; } = [];
 
@@ -209,7 +210,7 @@ public class CaptureSession
         OverallBenchmarkResults = [];
         BenchmarkedPartsSelector = _ => [];
         ExcludedGameContexts = [];
-        GroupingError = null;
+        NoCommonTests = false;
 
         if (!Captures.Any())
             return;
@@ -220,9 +221,9 @@ public class CaptureSession
         {
             CaptureGroups = FrameRateCaptureGroupFactory.Create(Captures.ToList());
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException)
         {
-            GroupingError = ex.Message;
+            NoCommonTests = true;
             return;
         }
 

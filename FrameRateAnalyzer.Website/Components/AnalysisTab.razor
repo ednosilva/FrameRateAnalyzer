@@ -4,21 +4,25 @@
 @inject ThemeState Theme
 @implements IDisposable
 
-@* Aba Analysis: filtros e avisos, que valem para tudo, e duas seções. Overall tem as fórmulas de agregação, o
-   relatório e os gráficos gerais; By Game tem o seletor Metric Bars, o Frame Rate Geomean, os gráficos de cada
-   teste e a tabela por jogo. *@
-<MudStack>
-    <MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Start" Spacing="2">
+@* Tela Analysis: filtros, resumo e avisos, que valem para tudo, e duas seções. Overall tem as fórmulas de agregação,
+   o relatório e os gráficos gerais; By game tem o seletor das barras de métricas, o Frame rate geomean, os gráficos
+   de cada teste e a tabela por jogo. As seções não têm caixa: título e controles, e os cartões direto no fundo. *@
+<div class="analysis">
+    <div class="filters">
         @* Seleção vazia significa "todos". *@
         <MudSelect T="string"
                    MultiSelection
                    SelectedValues="Session.SelectedGames"
                    SelectedValuesChanged="@(values => Session.SetSelectedGames(values.OfType<string>()))"
+                   MultiSelectionTextFunc="@(names => SelectionText(names, Session.Games.Count, "games"))"
                    Label="Games"
                    Placeholder="All"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Dense
                    Clearable
-                   Style="min-width:260px"
-                   FullWidth="false">
+                   Class="filter"
+                   FullWidth>
             @foreach (string game in Session.Games)
             {
                 <MudSelectItem Value="@game">@game</MudSelectItem>
@@ -29,58 +33,82 @@
                    MultiSelection
                    SelectedValues="Session.SelectedGameSettings"
                    SelectedValuesChanged="@(values => Session.SetSelectedGameSettings(values.OfType<string>()))"
-                   Label="Graphic Settings"
+                   MultiSelectionTextFunc="@(names => SelectionText(names, Session.GameSettings.Count, "settings"))"
+                   Label="Graphic settings"
                    Placeholder="All"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Dense
                    Clearable
-                   Style="min-width:260px"
-                   FullWidth="false">
+                   Class="filter"
+                   FullWidth>
             @foreach (string setting in Session.GameSettings)
             {
                 <MudSelectItem Value="@setting">@setting</MudSelectItem>
             }
         </MudSelect>
-    </MudStack>
 
-    @if (Session.GroupingError != null)
-    {
-        <MudAlert Severity="Severity.Error" Dense>@Session.GroupingError</MudAlert>
-    }
+        <span class="meta tabular-nums">@Scope</span>
+    </div>
 
-    @if (Session.ExcludedGameContexts.Any())
+    @if (Session.CaptureGroups.Any())
     {
-        <MudAlert Severity="Severity.Info" Dense>
-            Fora da média geral, por não terem sido testados em todos os hardwares:
-            @string.Join(", ", Session.ExcludedGameContexts)
-        </MudAlert>
+        <PerformanceSummary CaptureGroups="Session.CaptureGroups"
+                            BenchmarkedPartsSelector="Session.BenchmarkedPartsSelector"
+                            Weights="Session.SelectedWeights[0]" />
     }
 
     @{
         IList<FrameRateCapture> unreliableZeroPointOne = Session.UnreliableZeroPointOnePercentLowCaptures;
         IList<FrameRateCapture> unreliableOne = Session.UnreliableOnePercentLowCaptures;
         int groupedCaptureCount = Session.CaptureGroups.Sum(g => g.Captures.Count);
+        bool hasNotices = Session.NoCommonTests || Session.ExcludedGameContexts.Any() || unreliableOne.Any() || unreliableZeroPointOne.Any();
     }
 
-    @if (unreliableOne.Any())
+    @if (hasNotices)
     {
-        <MudAlert Severity="Severity.Warning" Dense>
-            O 1% low usa menos de @FrameCaptureRun.MinReliableLowFrameCount frames por run em @unreliableOne.Count de
-            @groupedCaptureCount capturas (@DescribeCaptures(unreliableOne)), porque alguma run tem menos de 950 frames.
-            Ele entra em todas as fórmulas de agregação; grave runs mais longas.
-        </MudAlert>
-    }
+        <div class="notices">
+            @if (Session.NoCommonTests)
+            {
+                <Notice Severity="NoticeSeverity.Error"
+                        Title="No test in common."
+                        Summary="No game and settings were captured on every hardware configuration. Load comparable captures, or narrow the filters." />
+            }
 
-    @if (unreliableZeroPointOne.Any())
-    {
-        <MudAlert Severity="Severity.Warning" Dense>
-            O 0,1% low usa menos de @FrameCaptureRun.MinReliableLowFrameCount frames por run em @unreliableZeroPointOne.Count de
-            @groupedCaptureCount capturas (@DescribeCaptures(unreliableZeroPointOne)), então um único engasgo muda bastante o valor.
-            Ele responde por @AggregatedFrameRateWeights.AllStats.ZeroPointOnePercentLowShare.ToString("P0") dos pesos no
-            @AggregatedFrameRateWeights.AllStats.Name e por
-            @AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow.ZeroPointOnePercentLowShare.ToString("P0") no
-            @AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow.Name; o
-            @AggregatedFrameRateWeights.AverageAndOnePercentLow.Name e o
-            @AggregatedFrameRateWeights.AverageTenAndOnePercentLow.Name não o usam. Para um 0,1% low confiável, grave runs com pelo menos 9500 frames.
-        </MudAlert>
+            @if (Session.ExcludedGameContexts.Any())
+            {
+                <Notice Severity="NoticeSeverity.Info"
+                        Title="@($"{Count(Session.ExcludedGameContexts.Count, "test")} left out")"
+                        Summary="of the overall results: not every configuration ran them.">
+                    @string.Join(", ", Session.ExcludedGameContexts).
+                </Notice>
+            }
+
+            @if (unreliableOne.Any())
+            {
+                <Notice Title="1% low is unreliable"
+                        Summary="@($"in {unreliableOne.Count} of {groupedCaptureCount} captures.")">
+                    Fewer than @FrameCaptureRun.MinReliableLowFrameCount frames per run make up the 1% low in
+                    @DescribeCaptures(unreliableOne), because some run has fewer than 950 frames. Every aggregation
+                    formula uses it: record longer runs.
+                </Notice>
+            }
+
+            @if (unreliableZeroPointOne.Any())
+            {
+                <Notice Title="0.1% low is unreliable"
+                        Summary="@($"in {unreliableZeroPointOne.Count} of {groupedCaptureCount} captures.")">
+                    Fewer than @FrameCaptureRun.MinReliableLowFrameCount frames per run make up the 0.1% low in
+                    @DescribeCaptures(unreliableZeroPointOne), so a single stutter changes the value a lot. It weighs
+                    @Share(AggregatedFrameRateWeights.AllStats) in @AggregatedFrameRateWeights.AllStats.Name and
+                    @Share(AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow) in
+                    @AggregatedFrameRateWeights.AverageOneAndZeroPointOnePercentLow.Name;
+                    @AggregatedFrameRateWeights.AverageAndOnePercentLow.Name and
+                    @AggregatedFrameRateWeights.AverageTenAndOnePercentLow.Name don't use it. Record runs with at
+                    least 9,500 frames for a reliable 0.1% low.
+                </Notice>
+            }
+        </div>
     }
 
     @* Gráficos do ECharts. As opções são montadas ao inicializar; a chave (ChartKey) recria os gráficos quando os
@@ -88,129 +116,131 @@
     @if (Session.Captures.Any())
     {
         @* Seção 1: índices gerais, com as fórmulas de agregação e o relatório. *@
-        <MudPaper Elevation="0" Class="pa-3" Style="@SectionStyle">
-            <MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">Overall</MudText>
-                    <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">
-                        Geometric mean over the tests in common to all hardware
-                    </MudText>
-                </MudStack>
-                <MudSpacer />
-                @* Pelo menos um conjunto de pesos fica sempre escolhido; o primeiro, na ordem da lista, manda na ordenação. *@
-                <MudSelect T="AggregatedFrameRateWeights"
-                           @key="weightsSelectKey"
-                           MultiSelection
-                           SelectedValues="Session.SelectedWeights"
-                           SelectedValuesChanged="SetSelectedWeights"
-                           ToStringFunc="@(w => w?.Name)"
-                           MultiSelectionTextFunc="@(names => names.Count == 1 ? names[0] : $"{names.Count} formulas")"
-                           Label="Aggregation Formulas"
-                           Dense
-                           Style="min-width:280px"
-                           FullWidth="false">
-                    @foreach (AggregatedFrameRateWeights weights in AggregatedFrameRateWeights.All)
-                    {
-                        <MudSelectItem Value="@weights">@weights.Name</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudStack Row Spacing="2" AlignItems="AlignItems.Center">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Secondary"
-                               StartIcon="@Icons.Material.Filled.ContentCopy"
-                               OnClick="CopyReport"
-                               Disabled="@(!Session.CaptureGroups.Any())">
-                        Report Performance
-                    </MudButton>
-                    <MudTooltip Text="Download the report as CSV">
-                        <MudIconButton Icon="@Icons.Material.Filled.Download"
-                                       Variant="Variant.Outlined"
-                                       Color="Color.Secondary"
-                                       aria-label="Download Report CSV"
-                                       OnClick="DownloadReport"
-                                       Disabled="@(!Session.CaptureGroups.Any())" />
-                    </MudTooltip>
-                </MudStack>
-            </MudStack>
+        <section class="section">
+            <div class="section-head">
+                <div>
+                    <h2>Overall</h2>
+                    <p>Geometric mean over the tests in common to all hardware</p>
+                </div>
+                <div class="controls">
+                    @* Pelo menos um conjunto de pesos fica sempre escolhido; o primeiro, na ordem da lista, manda na ordenação. *@
+                    <MudSelect T="AggregatedFrameRateWeights"
+                               @key="weightsSelectKey"
+                               MultiSelection
+                               SelectedValues="Session.SelectedWeights"
+                               SelectedValuesChanged="SetSelectedWeights"
+                               ToStringFunc="@(w => w?.Name)"
+                               MultiSelectionTextFunc="@(names => names.Count == 1 ? names[0] : $"{names.Count} formulas")"
+                               Label="Aggregation formulas"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense
+                               Class="formulas"
+                               FullWidth>
+                        @foreach (AggregatedFrameRateWeights weights in AggregatedFrameRateWeights.All)
+                        {
+                            <MudSelectItem Value="@weights">@weights.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <div class="report">
+                        <MudButton Variant="Variant.Outlined"
+                                   StartIcon="@Icons.Material.Outlined.ContentCopy"
+                                   OnClick="CopyReport"
+                                   Disabled="@(!Session.CaptureGroups.Any())">
+                            Copy report
+                        </MudButton>
+                        <MudTooltip Text="Download the report as CSV">
+                            <MudIconButton Icon="@Icons.Material.Outlined.FileDownload"
+                                           Variant="Variant.Outlined"
+                                           Class="download"
+                                           aria-label="Download the report as CSV"
+                                           OnClick="DownloadReport"
+                                           Disabled="@(!Session.CaptureGroups.Any())" />
+                        </MudTooltip>
+                    </div>
+                </div>
+            </div>
 
             @if (Session.CaptureGroups.Any())
             {
-                <MudGrid Spacing="2">
-                    <MudItem xs="12" lg="6" @key="@ChartKey("relative")">
+                <div class="cards">
+                    <div @key="@ChartKey("relative")">
                         <RelativePerformanceEChart BenchmarkResults="Session.OverallBenchmarkResults"
                                                    Weights="Session.SelectedWeights" />
-                    </MudItem>
-                    <MudItem xs="12" lg="6" @key="@ChartKey("index")">
+                    </div>
+                    <div @key="@ChartKey("index")">
                         <AggregatedFrameRateEChart BenchmarkResults="Session.OverallBenchmarkResults"
                                                    Weights="Session.SelectedWeights" />
-                    </MudItem>
-                </MudGrid>
+                    </div>
+                </div>
             }
-        </MudPaper>
+        </section>
 
         @* Seção 2: métricas e desempenho relativo teste a teste. *@
-        <MudPaper Elevation="0" Class="pa-3" Style="@SectionStyle">
-            <MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">By Game</MudText>
-                    <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">
-                        Metrics used by the selected aggregation formulas, for each test
-                    </MudText>
-                </MudStack>
-                <MudSpacer />
-                <MudSelect T="bool"
-                           Value="Session.OverlapMetricBars"
-                           ValueChanged="Session.SetOverlapMetricBars"
-                           ToStringFunc="@(overlap => overlap ? "Overlapped" : "Side by Side")"
-                           Label="Metric Bars"
-                           Dense
-                           Style="min-width:180px"
-                           FullWidth="false">
-                    <MudSelectItem Value="true">Overlapped</MudSelectItem>
-                    <MudSelectItem Value="false">Side by Side</MudSelectItem>
-                </MudSelect>
-            </MudStack>
+        <section class="section">
+            <div class="section-head">
+                <div>
+                    <h2>By game</h2>
+                    <p>Metrics used by the selected aggregation formulas, for each test</p>
+                </div>
+                <div class="controls">
+                    <MudToggleGroup T="bool"
+                                    Value="Session.OverlapMetricBars"
+                                    ValueChanged="Session.SetOverlapMetricBars"
+                                    SelectionMode="SelectionMode.SingleSelection"
+                                    Size="Size.Small"
+                                    Outlined
+                                    CheckMark="false"
+                                    Class="metric-bars"
+                                    aria-label="Metric bars">
+                        <MudToggleItem Value="true" Text="Overlapped" />
+                        <MudToggleItem Value="false" Text="Side by side" />
+                    </MudToggleGroup>
+                </div>
+            </div>
 
-            <MudGrid Spacing="2">
+            <div class="cards">
                 @if (Session.CaptureGroups.Any())
                 {
-                    <MudItem xs="12" lg="6" @key="@ChartKey("aggregated")">
-                        <FrameRateEChart Title="Frame Rate Geomean"
+                    <div @key="@ChartKey("aggregated")">
+                        <FrameRateEChart Title="Frame rate geomean"
                                          Caption="Geometric mean of each metric over the tests in common"
                                          BenchmarkResults="Session.OverallBenchmarkResults"
                                          Weights="Session.SelectedWeights"
                                          Overlap="Session.OverlapMetricBars" />
-                    </MudItem>
+                    </div>
                 }
 
                 @foreach (var gameCaptures in Session.Captures.GroupBy(c => c.GameContext))
                 {
+                    FrameRateCapture first = gameCaptures.First();
                     var gameResults = gameCaptures
                         .Select(c => new FrameRateBenchmarkResult(Session.BenchmarkedPartsSelector(c), c.Stats))
                         .ToList();
 
-                    <MudItem xs="12" lg="6" @key="@ChartKey($"test-{gameCaptures.Key}")">
-                        <FrameRateEChart Title="@gameCaptures.Key" BenchmarkResults="gameResults"
+                    <div @key="@ChartKey($"test-{gameCaptures.Key}")">
+                        <FrameRateEChart Title="@first.GameName" Caption="@TestDetails(first)"
+                                         BenchmarkResults="gameResults"
                                          Weights="Session.SelectedWeights"
                                          Overlap="Session.OverlapMetricBars" />
-                    </MudItem>
+                    </div>
                 }
 
                 @if (Session.CaptureGroups.Any())
                 {
                     @* A fórmula da tabela é uma das marcadas na seção Overall, escolhida no seletor da própria tabela. *@
-                    <MudItem xs="12" @key="@ChartKey("by-game")">
+                    <div class="wide" @key="@ChartKey("by-game")">
                         <GamePerformanceTable CaptureGroups="Session.CaptureGroups"
                                               BenchmarkedPartsSelector="Session.BenchmarkedPartsSelector"
                                               WeightsOptions="Session.SelectedWeights"
                                               Weights="Session.TableWeights"
                                               WeightsChanged="Session.SetTableWeights" />
-                    </MudItem>
+                    </div>
                 }
-            </MudGrid>
-        </MudPaper>
+            </div>
+        </section>
     }
-</MudStack>
+</div>
 
 @code {
     protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
@@ -219,10 +249,7 @@
 
     public void Dispose() => Theme.Changed -= OnThemeChanged;
 
-    /// <summary>
-    /// Fundo das seções Overall e By Game, um pouco diferente do dos cartões dos gráficos, para separá-las.
-    /// </summary>
-    private const string SectionStyle = "background-color: var(--mud-palette-background-gray);";
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     /// <summary>
     /// Muda quando o usuário desmarca todos os conjuntos de pesos, para recriar o seletor com a seleção anterior
@@ -244,14 +271,52 @@
     private string ChartKey(string name) => $"{name}-{Session.Version}-{(Theme.IsDarkMode ? "dark" : "light")}";
 
     /// <summary>
-    /// Até 6 capturas, lista "jogo/configuração em hardware"; acima disso, só diz que estão na aba Files.
+    /// O que entra na comparação, ao lado dos filtros: testes em comum, configurações e capturas.
+    /// </summary>
+    private string Scope
+    {
+        get
+        {
+            if (!Session.CaptureGroups.Any())
+                return Count(Session.Captures.Count, "capture");
+
+            return string.Join(" · ",
+                Count(Session.CaptureGroups[0].Captures.Count, "test"),
+                Count(Session.CaptureGroups.Count, "configuration"),
+                Count(Session.CaptureGroups.Sum(g => g.Captures.Count), "capture"));
+        }
+    }
+
+    private static string Count(int count, string noun) =>
+        string.Create(Invariant, $"{count} {noun}{(count == 1 ? "" : "s")}");
+
+    /// <summary>
+    /// Texto do filtro: "All" sem seleção (que significa todos), o nome com um só, e a contagem com vários.
+    /// </summary>
+    private static string SelectionText(IReadOnlyList<string> names, int total, string noun) => names.Count switch
+    {
+        0 => "All",
+        1 => names[0],
+        _ => string.Create(Invariant, $"{names.Count} of {total} {noun}")
+    };
+
+    private static string Share(AggregatedFrameRateWeights weights) =>
+        (weights.ZeroPointOnePercentLowShare * 100).ToString("F0", Invariant) + "%";
+
+    private static string TestDetails(FrameRateCapture capture) =>
+        string.IsNullOrWhiteSpace(capture.Resolution)
+            ? capture.CaptureDetails
+            : $"{capture.CaptureDetails} ({capture.Resolution})";
+
+    /// <summary>
+    /// Até 6 capturas, lista "teste on hardware"; acima disso, só diz que estão em itálico na tela Files.
     /// </summary>
     private string DescribeCaptures(IList<FrameRateCapture> captures)
     {
         if (captures.Count > 6)
-            return "em itálico na aba Files";
+            return "the captures in italics on the Files screen";
 
-        return string.Join(", ", captures.Select(c => $"{c.GameContext} em {string.Join(" ", Session.BenchmarkedPartsSelector(c))}"));
+        return string.Join(", ", captures.Select(c => $"{c.GameContext} on {string.Join(" ", Session.BenchmarkedPartsSelector(c))}"));
     }
 
     private async Task CopyReport()
@@ -263,11 +328,11 @@
         catch (JSException ex)
         {
             // O navegador pode negar acesso à área de transferência (permissão ou página sem foco).
-            Snackbar.Add($"Não foi possível copiar o relatório: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Could not copy the report: {ex.Message}", Severity.Error);
             return;
         }
 
-        Snackbar.Add("Copied!", Severity.Success);
+        Snackbar.Add("Report copied. Paste it into a spreadsheet or a message.", Severity.Success);
     }
 
     private Task DownloadReport() =>

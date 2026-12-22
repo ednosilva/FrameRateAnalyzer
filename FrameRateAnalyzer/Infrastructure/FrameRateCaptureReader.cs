@@ -14,8 +14,9 @@ namespace FrameRateAnalyzer.Infrastructure
         };
 
         /// <summary>
-        /// Lê um arquivo JSON do CapFrameX. Lança <see cref="InvalidOperationException"/>, com o nome do arquivo na
-        /// mensagem, se o JSON for inválido, não tiver <see cref="CapFrameXData.Info"/> ou não tiver nenhuma run válida.
+        /// Lê um arquivo JSON do CapFrameX. Lança <see cref="CaptureFileException"/> (um
+        /// <see cref="InvalidOperationException"/>), com o nome do arquivo e o motivo, se ele não puder ser lido, se o
+        /// JSON for inválido, não tiver <see cref="CapFrameXData.Info"/> ou não tiver nenhuma run válida.
         /// </summary>
         public async Task<CapFrameXData> ReadFile(Stream stream, string fileName)
         {
@@ -30,18 +31,26 @@ namespace FrameRateAnalyzer.Infrastructure
             }
             catch (JsonException ex)
             {
-                throw new InvalidOperationException($"Erro ao analisar JSON do arquivo {fileName}: {ex.Message}");
+                throw new CaptureFileException(fileName, CaptureFileError.InvalidJson,
+                    $"Erro ao analisar JSON do arquivo {fileName}: {ex.Message}", ex);
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException($"Erro ao ler arquivo {fileName}: {ex.Message}");
+                throw new CaptureFileException(fileName, CaptureFileError.ReadFailed,
+                    $"Erro ao ler arquivo {fileName}: {ex.Message}", ex);
             }
 
             if (data?.Info == null)
-                throw new InvalidOperationException($"O arquivo {fileName} não parece ser uma captura do CapFrameX.");
+            {
+                throw new CaptureFileException(fileName, CaptureFileError.NotCapFrameX,
+                    $"O arquivo {fileName} não parece ser uma captura do CapFrameX.");
+            }
 
             if (!GetValidRuns(data).Any())
-                throw new InvalidOperationException($"O arquivo {fileName} não tem nenhuma run com frametimes.");
+            {
+                throw new CaptureFileException(fileName, CaptureFileError.NoValidRuns,
+                    $"O arquivo {fileName} não tem nenhuma run com frametimes.");
+            }
 
             data.FileName = fileName;
 

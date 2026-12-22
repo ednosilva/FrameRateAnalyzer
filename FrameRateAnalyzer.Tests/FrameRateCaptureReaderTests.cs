@@ -56,8 +56,10 @@ public class FrameRateCaptureReaderTests
     [Fact]
     public async Task ReadFile_WithBrokenJson_ThrowsWithFileName()
     {
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadFile(Json("{ not json"), "broken.json"));
+        var ex = await Assert.ThrowsAsync<CaptureFileException>(() => reader.ReadFile(Json("{ not json"), "broken.json"));
 
+        Assert.Equal(CaptureFileError.InvalidJson, ex.Error);
+        Assert.Equal("broken.json", ex.FileName);
         Assert.Contains("broken.json", ex.Message);
     }
 
@@ -67,8 +69,9 @@ public class FrameRateCaptureReaderTests
     [InlineData("""{ "Runs": [] }""")]
     public async Task ReadFile_WithoutInfo_SaysItIsNotACapFrameXCapture(string json)
     {
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadFile(Json(json), "other.json"));
+        var ex = await Assert.ThrowsAsync<CaptureFileException>(() => reader.ReadFile(Json(json), "other.json"));
 
+        Assert.Equal(CaptureFileError.NotCapFrameX, ex.Error);
         Assert.Contains("não parece ser uma captura do CapFrameX", ex.Message);
     }
 
@@ -82,8 +85,9 @@ public class FrameRateCaptureReaderTests
             new { Hash = "r3" }
         ];
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Read(Info(), invalidRuns));
+        var ex = await Assert.ThrowsAsync<CaptureFileException>(() => Read(Info(), invalidRuns));
 
+        Assert.Equal(CaptureFileError.NoValidRuns, ex.Error);
         Assert.Contains("nenhuma run com frametimes", ex.Message);
     }
 

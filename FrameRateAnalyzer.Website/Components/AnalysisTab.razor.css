@@ -1,0 +1,143 @@
+.analysis {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* ---------- Filtros ---------- */
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+    /* O Class do MudSelect vai para o campo interno; a largura é a do invólucro (.mud-select). O campo interno também
+       tem a classe mud-select, daí o :not. */
+    .filters ::deep .mud-select:not(.mud-input-control) {
+        width: 240px;
+        flex: none;
+    }
+
+    .filters ::deep .filter {
+        width: 100%;
+        margin: 0;
+    }
+
+.meta {
+    margin-left: auto;
+    font-size: 0.8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.notices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ---------- Seções ---------- */
+
+.section {
+    margin-top: 20px;
+}
+
+.section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+    margin-bottom: 14px;
+}
+
+    .section-head h2 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 600;
+    }
+
+    .section-head p {
+        margin: 2px 0 0;
+        font-size: 0.8125rem;
+        color: var(--mud-palette-text-secondary);
+    }
+
+.controls {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+    .controls ::deep .mud-select:not(.mud-input-control) {
+        width: 340px;
+        flex: none;
+    }
+
+    .controls ::deep .formulas {
+        width: 100%;
+        margin: 0;
+    }
+
+.report {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+    /* O botão de ícone com contorno, da mesma altura do "Copy report" ao lado. */
+    .report ::deep .download {
+        padding: 5px;
+        border-radius: var(--radius-sm);
+    }
+
+.controls ::deep .metric-bars {
+    background: var(--mud-palette-surface);
+}
+
+    .controls ::deep .metric-bars .mud-toggle-item {
+        padding: 4px 14px;
+    }
+
+/* Duas colunas de cartões a partir de 1280 px (o lg do MudBlazor, como era o MudGrid). */
+.cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+    .cards > * {
+        min-width: 0;
+    }
+
+@media (min-width: 1280px) {
+    .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+        .cards > .wide {
+            grid-column: 1 / -1;
+        }
+}
+
+@media (max-width: 599.98px) {
+    .filters ::deep .mud-select:not(.mud-input-control) {
+        width: calc(50% - 6px);
+    }
+
+    .meta {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .controls {
+        margin-left: 0;
+        width: 100%;
+    }
+
+        .controls ::deep .mud-select:not(.mud-input-control) {
+            width: 100%;
+        }
+}

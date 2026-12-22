@@ -1,13 +1,13 @@
 @inject ThemeState Theme
 
 @* FPS agregado de cada hardware (ECharts), uma série por conjunto de pesos, na ordem do primeiro. *@
-<ChartCard Title="@Title" Caption="@string.Join(" | ", Weights.Select(w => w.Formula))">
+<ChartCard Title="@Title" Caption="@string.Join(" · ", Weights.Select(w => w.Formula))">
     <EChart Option="option" Height="height" />
 </ChartCard>
 
 @code {
     [Parameter]
-    public string Title { get; set; } = "Aggregated Frame Rate";
+    public string Title { get; set; } = "Aggregated frame rate";
 
     [Parameter, EditorRequired]
     public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];

@@ -1,60 +1,43 @@
 ﻿@page "/"
 @implements IDisposable
 @inject CaptureSession Session
-@inject ThemeState Theme
+@inject ViewState View
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Frame Rate Analyzer</PageTitle>
 
-@* O estado (arquivos, filtros, resultados) fica em CaptureSession; cada aba é um componente. O MudTabs só
-   renderiza a aba visível, então os gráficos são recriados ao voltar para Analysis, o que evita que um gráfico
-   seja desenhado com largura zero numa aba escondida. *@
-<MudContainer MaxWidth="MaxWidth.ExtraLarge">
-    <MudTabs Elevation="0" Outlined Rounded ApplyEffectsToContainer Class="mt-2" TabPanelsClass="pa-2"
-             HeaderPosition="TabHeaderPosition.After">
-        <Header>
-            <MudSpacer />
-            <MudMenu Icon="@ThemeIcon(Theme.Preference)" AriaLabel="Theme" Class="mx-2"
-                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                @foreach (ThemePreference preference in Enum.GetValues<ThemePreference>())
-                {
-                    <MudMenuItem Icon="@ThemeIcon(preference)" OnClick="@(() => Theme.SetPreferenceAsync(preference))">
-                        @(preference == ThemePreference.System ? "System Theme" : $"{preference} Theme")
-                    </MudMenuItem>
-                }
-            </MudMenu>
-        </Header>
-        <ChildContent>
-            <MudTabPanel Text="Files" Icon="@Icons.Material.Filled.FolderOpen">
-                <FilesTab />
-            </MudTabPanel>
-
-            <MudTabPanel Text="Analysis" Icon="@Icons.Material.Filled.BarChart" Disabled="@(!Session.AllCaptures.Any())">
-                <AnalysisTab />
-            </MudTabPanel>
-        </ChildContent>
-    </MudTabs>
-</MudContainer>
+@* A navegação fica na barra do topo (MainLayout) e a tela escolhida, em ViewState; o estado (arquivos, filtros,
+   resultados) fica em CaptureSession. Só a tela visível é renderizada: os gráficos são recriados ao voltar para
+   Analysis, o que evita que um gráfico seja desenhado com largura zero numa tela escondida. *@
+@if (View.Current == AppView.Analysis && Session.AllCaptures.Any())
+{
+    <AnalysisTab />
+}
+else
+{
+    <FilesTab />
+}
 
 @code {
     protected override void OnInitialized()
     {
-        Session.Changed += OnChanged;
-        Theme.Changed += OnChanged;
+        Session.Changed += OnSessionChanged;
+        View.Changed += OnViewChanged;
     }
 
-    // Habilita ou desabilita a aba Analysis quando capturas são carregadas ou removidas, e troca o ícone do tema.
-    private void OnChanged() => InvokeAsync(StateHasChanged);
-
-    private static string ThemeIcon(ThemePreference preference) => preference switch
+    // Sem capturas, não há análise: volta para Files (a barra do topo também desabilita Analysis).
+    private void OnSessionChanged()
     {
-        ThemePreference.Light => Icons.Material.Filled.LightMode,
-        ThemePreference.Dark => Icons.Material.Filled.DarkMode,
-        _ => Icons.Material.Filled.BrightnessAuto
-    };
+        if (!Session.AllCaptures.Any())
+            View.Show(AppView.Files);
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnViewChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
-        Session.Changed -= OnChanged;
-        Theme.Changed -= OnChanged;
+        Session.Changed -= OnSessionChanged;
+        View.Changed -= OnViewChanged;
     }
 }

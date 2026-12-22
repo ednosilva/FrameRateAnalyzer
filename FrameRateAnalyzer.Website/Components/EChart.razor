@@ -1,9 +1,8 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
-@inject ThemeState Theme
 
-@* Um gráfico do Apache ECharts. As opções vêm prontas do C# (veja EChartOptions); o tema é lido na criação, e o
-   AnalysisTab recria o componente (@key) quando o tema muda. *@
+@* Um gráfico do Apache ECharts. As opções vêm prontas do C# (veja EChartOptions); as cores do tema do site são lidas
+   na criação (EChart.razor.js), e o AnalysisTab recria o componente (@key) quando o tema muda. *@
 <div @ref="element" style="width: 100%; height: @(Height)px;"></div>
 
 @code {
@@ -43,7 +42,7 @@
                 dotNetRef ??= DotNetObjectReference.Create(this);
 
             renderedOption = Option;
-            await module.InvokeVoidAsync("render", element, Option, Theme.IsDarkMode, dotNetRef);
+            await module.InvokeVoidAsync("render", element, Option, dotNetRef);
         }
         catch (JSDisconnectedException)
         {

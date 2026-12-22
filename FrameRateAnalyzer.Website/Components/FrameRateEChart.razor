@@ -41,9 +41,9 @@
         var metrics = new (string Name, Func<FrameRateStats, double> Value, Func<AggregatedFrameRateWeights, double> Weight, string Color)[]
         {
             ("Avg FPS", s => s.Average, w => w.Average, allColors[0]),
-            ("10% Low Avg FPS", s => s.TenPercentLowAverage, w => w.TenPercentLowAverage, allColors[1]),
-            ("1% Low Avg FPS", s => s.OnePercentLowAverage, w => w.OnePercentLowAverage, allColors[2]),
-            ("0.1% Low Avg FPS", s => s.ZeroPointOnePercentLowAverage, w => w.ZeroPointOnePercentLowAverage, allColors[3])
+            ("10% low FPS", s => s.TenPercentLowAverage, w => w.TenPercentLowAverage, allColors[1]),
+            ("1% low FPS", s => s.OnePercentLowAverage, w => w.OnePercentLowAverage, allColors[2]),
+            ("0.1% low FPS", s => s.ZeroPointOnePercentLowAverage, w => w.ZeroPointOnePercentLowAverage, allColors[3])
         };
 
         var shown = metrics.Where(m => Weights.Any(w => m.Weight(w) > 0)).ToList();

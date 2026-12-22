@@ -1,0 +1,15 @@
+@* Cabeçalho de uma coluna de low na tabela da tela Files, com a explicação do itálico no ícone de informação. *@
+<span class="low-header">
+    @Title
+    <MudTooltip Text="@Hint">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Class="low-header-icon" aria-label="@Hint" />
+    </MudTooltip>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    private static readonly string Hint = string.Create(CultureInfo.InvariantCulture,
+        $"In italics: fewer than {FrameCaptureRun.MinReliableLowFrameCount} frames in this low in the shortest run, so the value is unreliable.");
+}

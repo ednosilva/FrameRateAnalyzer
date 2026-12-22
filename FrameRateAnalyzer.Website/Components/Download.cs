@@ -19,7 +19,7 @@ public static class Download
         }
         catch (JSException ex)
         {
-            snackbar.Add($"Não foi possível baixar o arquivo: {ex.Message}", Severity.Error);
+            snackbar.Add($"Could not download {fileName}: {ex.Message}", Severity.Error);
         }
     }
 }

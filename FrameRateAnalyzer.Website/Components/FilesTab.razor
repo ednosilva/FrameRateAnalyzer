@@ -3,105 +3,242 @@
 @inject IJSRuntime JS
 @inject IDialogService DialogService
 
-@* Aba Files: carregar e remover arquivos, ver as capturas e os dados do sistema de cada uma (expandindo a linha)
-   e exportar a tabela em CSV. *@
-<MudDataGrid T="FrameRateCapture" Items="@Session.AllCaptures" Height="calc(100vh - 220px)" Style="table-layout: fixed;"
-             RowStyleFunc="@((c, _) => c.HasInconsistentRuns ? WarningHighlight.Background : string.Empty)"
-             Loading="loading" Dense Hover FixedHeader Groupable>
-    <ToolBarContent>
-        <MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2" Style="width: 100%;">
-            <MudFileUpload T="IReadOnlyList<IBrowserFile>"
-                           Accept=".json"
-                           FilesChanged="UploadFiles"
-                           MaximumFileCount="100">
-                <CustomContent Context="upload">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.CloudUpload"
-                               OnClick="@upload.OpenFilePickerAsync"
-                               Style="width:240px">
-                        Load Capture Files
-                    </MudButton>
-                </CustomContent>
-                @* Os arquivos carregados já aparecem na tabela; sem isto, o MudBlazor 9 lista cada um num chip. *@
-                <SelectedTemplate Context="selected"></SelectedTemplate>
-            </MudFileUpload>
+@* Tela Files: carregar arquivos (pelo botão ou soltando-os em qualquer ponto da tela), ver as capturas agrupadas por
+   teste, os dados do sistema de cada uma (expandindo a linha), remover e exportar a tabela em CSV. Sem capturas,
+   mostra o que carregar e o que o site calcula. *@
+@* O MudFileUpload não percebe sozinho o arrastar: o dragenter na tela liga o Dragging, que mostra o campo de arquivo
+   por cima de tudo; a soltura, ou a saída do arrastar, no próprio campo desliga. *@
+<div class="files @(dragging ? "dragging" : null)" @ondragenter="@(() => dragging = true)">
+    <MudFileUpload T="IReadOnlyList<IBrowserFile>"
+                   Accept=".json"
+                   FilesChanged="UploadFiles"
+                   MaximumFileCount="MaxFileCount"
+                   DragAndDrop
+                   @bind-Dragging="dragging"
+                   InputClass="files-drop-input">
+        <CustomContent Context="upload">
+            @if (!Session.AllCaptures.Any())
+            {
+                <div class="empty">
+                    <div class="drop">
+                        <MudIcon Icon="@Icons.Material.Outlined.UploadFile" Class="drop-icon" />
+                        <h1>Drop CapFrameX captures here</h1>
+                        <p>
+                            The JSON files from the CapFrameX Captures folder. Load several at once: runs of the same
+                            game, settings and hardware become one capture.
+                        </p>
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   OnClick="@upload.OpenFilePickerAsync"
+                                   Disabled="loading">
+                            Choose files
+                        </MudButton>
+                        @if (loading)
+                        {
+                            <MudProgressLinear Indeterminate Color="Color.Primary" Class="drop-progress" />
+                        }
+                    </div>
+                    <div class="about">
+                        <h2>What it computes</h2>
+                        <ol>
+                            <li><b>Per capture:</b> average, 10%, 1% and 0.1% low FPS of each run, averaged over the runs.</li>
+                            <li><b>Per hardware:</b> the geometric mean of each metric over the tests every configuration ran.</li>
+                            <li><b>Aggregated frame rate:</b> a weighted geometric mean of the metrics, with the formula you pick.</li>
+                            <li><b>Relative performance</b> against a reference configuration, overall and test by test.</li>
+                        </ol>
+                        <MudLink Href="@ReadmeUrl" Target="_blank" rel="noopener" Typo="Typo.body2">
+                            How the metrics are calculated (in Portuguese) →
+                        </MudLink>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="head">
+                    <div>
+                        <h1>Captures</h1>
+                        <p class="summary tabular-nums">@Summary</p>
+                    </div>
+                    <div class="actions">
+                        <MudButton Variant="Variant.Text" Class="remove-all" OnClick="RemoveAll" Disabled="loading">
+                            Remove all
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined"
+                                   StartIcon="@Icons.Material.Outlined.FileDownload"
+                                   OnClick="ExportCsv">
+                            Export CSV
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   OnClick="@upload.OpenFilePickerAsync"
+                                   Disabled="loading">
+                            Load files
+                        </MudButton>
+                    </div>
+                </div>
 
-            <MudButton Variant="Variant.Outlined"
-                       StartIcon="@Icons.Material.Filled.Download"
-                       OnClick="ExportCsv"
-                       Disabled="@(!Session.AllCaptures.Any())">
-                Export CSV
-            </MudButton>
+                @* Breakpoint.None: no celular, a tabela rola para o lado em vez de virar um cartão de 11 linhas por captura.
+                   SortMode.Single: ordena por uma coluna só, sem o número da ordem no título (cinza demais para ler). *@
+                <MudDataGrid T="FrameRateCapture" Items="@Session.AllCaptures" Class="captures"
+                             RowClassFunc="@((c, _) => c.HasInconsistentRuns ? "inconsistent" : null)"
+                             Loading="loading" Dense Hover FixedHeader Groupable GroupExpanded
+                             SortMode="SortMode.Single"
+                             ShowColumnOptions="false" Elevation="0" Breakpoint="Breakpoint.None">
+                    <Columns>
+                        <HierarchyColumn T="FrameRateCapture" />
+                        <PropertyColumn Property="x => x.GameContext" Hidden Grouping Groupable="true">
+                            <GroupTemplate>
+                                @{ FrameRateCapture first = context.Grouping.First(); }
+                                <span class="group-title">
+                                    <b>@first.GameName</b>
+                                    <span>@TestDetails(first)</span>
+                                </span>
+                            </GroupTemplate>
+                        </PropertyColumn>
+                        <PropertyColumn Property="x => x.Cpu" Title="CPU" CellClass="@PartClass(c => c.Cpu)" />
+                        <PropertyColumn Property="x => x.Gpu" Title="GPU" CellClass="@PartClass(c => c.Gpu)" />
+                        <PropertyColumn Property="x => x.Memory" Title="Memory" CellClass="@PartClass(c => c.Memory)" />
+                        <PropertyColumn Property="x => x.Runs.Count" Title="Runs" HeaderClass="num" CellClass="num" />
+                        <TemplateColumn T="FrameRateCapture" Title="Runs spread" HeaderClass="num" CellClass="num"
+                                        Sortable="true" SortBy="x => x.RunsAverageSpread">
+                            <CellTemplate>
+                                @if (context.Item.HasInconsistentRuns)
+                                {
+                                    <MudTooltip Text="@InconsistentRunsHint">
+                                        <span class="flag"><span class="dot" aria-hidden="true"></span>@Percent(context.Item.RunsAverageSpread)</span>
+                                    </MudTooltip>
+                                }
+                                else
+                                {
+                                    @Percent(context.Item.RunsAverageSpread)
+                                }
+                            </CellTemplate>
+                        </TemplateColumn>
+                        <PropertyColumn Property="x => x.Stats.Average" Title="Avg" Culture="Invariant" Format="F1"
+                                        HeaderClass="num" CellClass="num" />
+                        <PropertyColumn Property="x => x.Stats.TenPercentLowAverage" Title="10% low" Culture="Invariant"
+                                        Format="F1" HeaderClass="num" CellClass="num" />
+                        <PropertyColumn Property="x => x.Stats.OnePercentLowAverage" Title="1% low" Culture="Invariant"
+                                        Format="F1" HeaderClass="num"
+                                        CellClassFunc="@(c => LowCellClass(c.HasUnreliableOnePercentLow))">
+                            <HeaderTemplate>
+                                <LowHeader Title="1% low" />
+                            </HeaderTemplate>
+                        </PropertyColumn>
+                        <PropertyColumn Property="x => x.Stats.ZeroPointOnePercentLowAverage" Title="0.1% low"
+                                        Culture="Invariant" Format="F1" HeaderClass="num"
+                                        CellClassFunc="@(c => LowCellClass(c.HasUnreliableZeroPointOnePercentLow))">
+                            <HeaderTemplate>
+                                <LowHeader Title="0.1% low" />
+                            </HeaderTemplate>
+                        </PropertyColumn>
+                        <PropertyColumn Property="x => x.ZeroPointOnePercentLowFrameCount" Title="0.1% frames"
+                                        HeaderClass="num"
+                                        CellClassFunc="@(c => LowCellClass(c.HasUnreliableZeroPointOnePercentLow))" />
+                        <TemplateColumn T="FrameRateCapture" Sortable="false" CellClass="remove-cell">
+                            <CellTemplate>
+                                <MudTooltip Text="Remove this capture">
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                                   Size="Size.Small"
+                                                   Class="remove"
+                                                   aria-label="@($"Remove {context.Item.GameContext} on {Hardware(context.Item)}")"
+                                                   OnClick="@(() => Remove(context.Item))" />
+                                </MudTooltip>
+                            </CellTemplate>
+                        </TemplateColumn>
+                    </Columns>
+                    <ChildRowContent>
+                        <CaptureSystemInfo Files="@Session.GetFiles(context.Item)" />
+                    </ChildRowContent>
+                </MudDataGrid>
+            }
 
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Error"
-                       StartIcon="@Icons.Material.Filled.DeleteSweep"
-                       OnClick="RemoveAll"
-                       Disabled="@(!Session.AllCaptures.Any())">
-                Remove All
-            </MudButton>
-
-            <MudSpacer />
-
-            <MudText Typo="Typo.caption">
-                <span style="@UnreliableStyle">Italic</span>: low from fewer than @FrameCaptureRun.MinReliableLowFrameCount frames in a run.
-                Expand a row to see the system data of its files.
-            </MudText>
-        </MudStack>
-    </ToolBarContent>
-    <Columns>
-        <HierarchyColumn T="FrameRateCapture" />
-        <PropertyColumn Property="x => x.GameName" Title="Game" />
-        <PropertyColumn Property="x => x.CaptureDetails" Title="Capture Details" />
-        <PropertyColumn Property="x => x.Cpu" Title="CPU" />
-        <PropertyColumn Property="x => x.Gpu" Title="GPU" />
-        <PropertyColumn Property="x => x.Memory" Title="Memory" />
-        <PropertyColumn Property="x => x.Runs.Count" Title="Runs" CellStyle="@RightAligned" />
-        <PropertyColumn Property="x => x.RunsAverageSpread" Title="Runs Spread" Culture="Invariant"
-                        Format="P1" CellStyle="@RightAligned" />
-        <PropertyColumn Property="x => x.Stats.Average" Title="Avg FPS" Culture="Invariant"
-                        Format="F1" CellStyle="@RightAligned" />
-        <PropertyColumn Property="x => x.Stats.TenPercentLowAverage" Title="10% Low FPS"
-                        Culture="Invariant" Format="F1" CellStyle="@RightAligned" />
-        <PropertyColumn Property="x => x.Stats.OnePercentLowAverage" Title="1% Low FPS" Culture="Invariant" Format="F1"
-                        CellStyleFunc="@(c => LowCellStyle(c.HasUnreliableOnePercentLow))" />
-        <PropertyColumn Property="x => x.Stats.ZeroPointOnePercentLowAverage" Title="0.1% Low FPS" Culture="Invariant" Format="F1"
-                        CellStyleFunc="@(c => LowCellStyle(c.HasUnreliableZeroPointOnePercentLow))" />
-        <PropertyColumn Property="x => x.ZeroPointOnePercentLowFrameCount" Title="0.1% Low Frames"
-                        CellStyleFunc="@(c => LowCellStyle(c.HasUnreliableZeroPointOnePercentLow))" />
-        <TemplateColumn T="FrameRateCapture" Sortable="false" Filterable="false" ShowColumnOptions="false"
-                        CellStyle="width: 56px;" HeaderStyle="width: 56px;">
-            <CellTemplate>
-                <MudTooltip Text="Remove">
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                   Size="Size.Small"
-                                   aria-label="Remove"
-                                   OnClick="@(() => Remove(context.Item))" />
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <ChildRowContent>
-        <CaptureSystemInfo Files="@Session.GetFiles(context.Item)" />
-    </ChildRowContent>
-</MudDataGrid>
+            @* Mostrado só enquanto se arrasta: o campo de arquivo (invisível) fica por cima de tudo e recebe a soltura. *@
+            <div class="drop-overlay" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Outlined.UploadFile" />
+                Drop the files to load them
+            </div>
+        </CustomContent>
+        @* Os arquivos carregados já aparecem na tabela; sem isto, o MudBlazor 9 lista cada um num chip. *@
+        <SelectedTemplate Context="selected"></SelectedTemplate>
+    </MudFileUpload>
+</div>
 
 @code {
     private const long MaxFileSize = 20 * 1024 * 1024;
 
-    private const string RightAligned = "text-align: right;";
+    private const int MaxFileCount = 100;
 
-    private const string UnreliableStyle = "font-style: italic; " + WarningHighlight.Text;
+    private const string ReadmeUrl = "https://github.com/ednosilva/FrameRateAnalyzer#como-as-m%C3%A9tricas-s%C3%A3o-calculadas";
+
+    private static readonly string InconsistentRunsHint = string.Create(Invariant,
+        $"The runs differ by more than {FrameRateCapture.MaxRunsAverageSpread * 100:0}% in average FPS. Expand the row to compare the system data of the files.");
 
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private bool loading;
 
-    private static string LowCellStyle(bool unreliable) => unreliable ? RightAligned + UnreliableStyle : RightAligned;
+    private bool dragging;
 
-    private async Task UploadFiles(IReadOnlyList<IBrowserFile> files)
+    /// <summary>
+    /// Resumo sob o título, com a peça que varia quando só uma varia ("2 memory configurations").
+    /// </summary>
+    private string Summary
     {
+        get
+        {
+            IReadOnlyList<FrameRateCapture> captures = Session.AllCaptures;
+            int hardware = captures.DistinctBy(c => (c.Cpu, c.Gpu, c.Memory)).Count();
+            bool cpu = Varies(c => c.Cpu), gpu = Varies(c => c.Gpu), memory = Varies(c => c.Memory);
+
+            string hardwareText = (cpu, gpu, memory) switch
+            {
+                (true, false, false) => Count(hardware, "CPU"),
+                (false, true, false) => Count(hardware, "GPU"),
+                (false, false, true) => Count(hardware, "memory configuration"),
+                _ => Count(hardware, "hardware configuration")
+            };
+
+            return string.Join(" · ",
+                Count(captures.Count, "capture"),
+                Count(captures.Sum(c => c.Runs.Count), "run"),
+                hardwareText,
+                Count(captures.Select(c => c.GameContext).Distinct().Count(), "test"));
+        }
+    }
+
+    private static string Count(int count, string noun) =>
+        string.Create(Invariant, $"{count} {noun}{(count == 1 ? "" : "s")}");
+
+    private bool Varies(Func<FrameRateCapture, string> part) =>
+        Session.AllCaptures.Select(part).Distinct().Count() > 1;
+
+    /// <summary>
+    /// A peça que varia entre os hardwares fica em destaque e as outras em cinza; com um hardware só, nenhuma muda.
+    /// </summary>
+    private string? PartClass(Func<FrameRateCapture, string> part)
+    {
+        bool anyVaries = Varies(c => c.Cpu) || Varies(c => c.Gpu) || Varies(c => c.Memory);
+
+        return !anyVaries ? null : Varies(part) ? "part-varies" : "part-same";
+    }
+
+    private static string TestDetails(FrameRateCapture capture) =>
+        string.IsNullOrWhiteSpace(capture.Resolution)
+            ? capture.CaptureDetails
+            : $"{capture.CaptureDetails} ({capture.Resolution})";
+
+    private static string Hardware(FrameRateCapture capture) => $"{capture.Cpu}, {capture.Gpu}, {capture.Memory}";
+
+    private static string Percent(double ratio) => string.Create(Invariant, $"{ratio * 100:0.0}%");
+
+    private static string LowCellClass(bool unreliable) => unreliable ? "num unreliable" : "num";
+
+    private async Task UploadFiles(IReadOnlyList<IBrowserFile>? files)
+    {
+        if (files is null || files.Count == 0)
+            return;
+
         loading = true;
 
         try
@@ -112,6 +249,12 @@
             // Nomes repetidos na própria seleção são lidos uma vez; os já carregados são avisados por AddFiles.
             foreach (IBrowserFile file in files.DistinctBy(f => f.Name))
             {
+                if (file.Size > MaxFileSize)
+                {
+                    Snackbar.Add($"{file.Name} is larger than {MaxFileSize / 1024 / 1024} MB.", Severity.Error);
+                    continue;
+                }
+
                 try
                 {
                     await using var stream = file.OpenReadStream(MaxFileSize);
@@ -120,7 +263,7 @@
                 }
                 catch (Exception ex)
                 {
-                    Snackbar.Add(ex.Message, Severity.Error);
+                    Snackbar.Add(ReadErrorText(file.Name, ex), Severity.Error);
                 }
             }
 
@@ -139,18 +282,31 @@
         }
     }
 
+    /// <summary>
+    /// Texto em inglês para o erro de leitura; a mensagem da exceção, em português, é para quem depura.
+    /// </summary>
+    private static string ReadErrorText(string fileName, Exception ex) => ex switch
+    {
+        CaptureFileException { Error: CaptureFileError.InvalidJson } => $"{fileName} is not a valid JSON file.",
+        CaptureFileException { Error: CaptureFileError.NotCapFrameX } => $"{fileName} is not a CapFrameX capture.",
+        CaptureFileException { Error: CaptureFileError.NoValidRuns } => $"{fileName} has no run with frame times.",
+        CaptureFileException { InnerException: { } inner } => $"Could not read {fileName}: {inner.Message}",
+        _ => $"Could not read {fileName}."
+    };
+
     private void Remove(FrameRateCapture capture)
     {
         IList<CapFrameXData> removed = Session.Remove(capture);
 
-        Snackbar.Add($"Captura removida: {capture.GameContext} ({capture.Cpu} - {capture.Gpu} - {capture.Memory}), " +
-            $"{removed.Count} {(removed.Count == 1 ? "arquivo" : "arquivos")}.", Severity.Info);
+        Snackbar.Add($"Removed {capture.GameContext} on {Hardware(capture)} ({Count(removed.Count, "file")}).",
+            Severity.Info);
     }
 
     private async Task RemoveAll()
     {
-        bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove All",
-            $"Remove all {Session.AllCaptures.Count} captures?", yesText: "Remove", cancelText: "Cancel");
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove all captures",
+            $"Remove all {Count(Session.AllCaptures.Count, "capture")}? The files stay on your computer.",
+            yesText: "Remove all", cancelText: "Cancel");
 
         if (confirmed == true)
             Session.Clear();

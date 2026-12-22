@@ -1,26 +1,73 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
 @inject ThemeState Theme
+@inject ViewState View
+@inject CaptureSession Session
 
 <MudThemeProvider @ref="themeProvider" Theme="customTheme" IsDarkMode="Theme.IsDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<div class="page">
-    <main>
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+@* Barra do topo: o símbolo e o nome, a navegação entre as telas (ViewState; o conteúdo fica no Home), o link para o
+   repositório e o tema. No celular, a navegação passa para uma segunda linha, com a largura toda. *@
+<header class="topbar">
+    <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="7" />
+            <polyline points="4,20 9,20 11.5,18.5 14,20 16.5,20 18.5,7 20.5,20 23,20 25.5,18.5 28,20" />
+        </svg>
+        <span class="name">Frame Rate Analyzer</span>
+        <span class="tagline">Compare CapFrameX captures across hardware</span>
+    </div>
+
+    <nav class="nav" aria-label="Main">
+        <button type="button" aria-current="@Current(AppView.Files)" @onclick="@(() => View.Show(AppView.Files))">
+            Files
+            @if (Session.AllCaptures.Any())
+            {
+                <span class="count tabular-nums">@Session.AllCaptures.Count</span>
+            }
+        </button>
+        <button type="button" aria-current="@Current(AppView.Analysis)" @onclick="@(() => View.Show(AppView.Analysis))"
+                disabled="@(!Session.AllCaptures.Any())" title="@(Session.AllCaptures.Any() ? null : "Load capture files first")">
+            Analysis
+        </button>
+    </nav>
+
+    <div class="actions">
+        <MudTooltip Text="Source code on GitHub">
+            <MudIconButton Icon="@Icons.Custom.Brands.GitHub" Href="https://github.com/ednosilva/FrameRateAnalyzer"
+                           Target="_blank" Rel="noopener" aria-label="Source code on GitHub" />
+        </MudTooltip>
+        <MudMenu Icon="@ThemeIcon(Theme.Preference)" AriaLabel="Theme"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            @foreach (ThemePreference preference in Enum.GetValues<ThemePreference>())
+            {
+                <MudMenuItem Icon="@ThemeIcon(preference)" OnClick="@(() => Theme.SetPreferenceAsync(preference))">
+                    @(preference == ThemePreference.System ? "System theme" : $"{preference} theme")
+                </MudMenuItem>
+            }
+        </MudMenu>
+    </div>
+</header>
+
+<main class="page">
+    @Body
+</main>
 
 @code {
     private MudThemeProvider? themeProvider;
 
-    private readonly MudTheme customTheme = CreateTheme();
+    private readonly MudTheme customTheme = AppTheme.Create();
 
-    protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
+    protected override void OnInitialized()
+    {
+        Theme.Changed += OnChanged;
+        View.Changed += OnChanged;
+        // A contagem de capturas e o Analysis habilitado dependem dos arquivos carregados.
+        Session.Changed += OnChanged;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -36,45 +83,21 @@
         });
     }
 
-    private void OnThemeChanged() => InvokeAsync(StateHasChanged);
+    private string? Current(AppView view) => View.Current == view ? "page" : null;
 
-    public void Dispose() => Theme.Changed -= OnThemeChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
 
-    private static MudTheme CreateTheme()
+    private static string ThemeIcon(ThemePreference preference) => preference switch
     {
-        return new MudTheme()
-        {
-            Typography = new Typography()
-            {
-                Default = new DefaultTypography()
-                {
-                    FontFamily = new[] { "Open Sans", "Roboto", "sans-serif" },
-                }
-            },
-            PaletteLight = new PaletteLight()
-            {
-                AppbarBackground = Colors.Blue.Darken4,
-                Primary = Colors.Blue.Darken3,
-                PrimaryDarken = Colors.Blue.Darken4,
-                PrimaryLighten = Colors.Blue.Lighten2,
-                Secondary = Colors.Blue.Accent1,
-                SecondaryDarken = Colors.Blue.Darken4,
-                SecondaryLighten = Colors.Blue.Lighten1
-            },
-            // Os mesmos azuis, mais claros para ter contraste no fundo escuro; o texto sobre eles fica escuro.
-            PaletteDark = new PaletteDark()
-            {
-                AppbarBackground = Colors.Blue.Darken4,
-                Primary = Colors.Blue.Lighten1,
-                PrimaryDarken = Colors.Blue.Default,
-                PrimaryLighten = Colors.Blue.Lighten3,
-                PrimaryContrastText = "rgba(0,0,0,0.87)",
-                Secondary = Colors.Blue.Accent1,
-                SecondaryDarken = Colors.Blue.Accent2,
-                SecondaryLighten = Colors.Blue.Lighten4,
-                SecondaryContrastText = "rgba(0,0,0,0.87)"
-            },
-            LayoutProperties = new LayoutProperties(),
-        };
+        ThemePreference.Light => Icons.Material.Outlined.LightMode,
+        ThemePreference.Dark => Icons.Material.Outlined.DarkMode,
+        _ => Icons.Material.Outlined.BrightnessAuto
+    };
+
+    public void Dispose()
+    {
+        Theme.Changed -= OnChanged;
+        View.Changed -= OnChanged;
+        Session.Changed -= OnChanged;
     }
 }

@@ -1,0 +1,10 @@
+.low-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+    .low-header ::deep .low-header-icon {
+        font-size: 16px;
+        color: var(--mud-palette-text-secondary);
+    }

@@ -1,79 +1,174 @@
-.page {
-    position: relative;
+/* Barra do topo: branca no claro (AppbarBackground do tema), com uma linha embaixo; a tela ativa é sublinhada na cor
+   primária. */
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    height: 56px;
+    padding: 0 16px 0 24px;
+    background: var(--mud-palette-appbar-background);
+    color: var(--mud-palette-appbar-text);
+    border-bottom: 1px solid var(--mud-palette-lines-default);
 }
 
-main {
-    flex: 1;
-    /* Sem isto, o item flex não encolhe abaixo da largura do conteúdo e a página ganha rolagem lateral. */
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
     min-width: 0;
 }
 
-.sidebar {
-    background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
+.mark {
+    width: 26px;
+    height: 26px;
+    flex: none;
 }
 
-.top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
-    justify-content: flex-end;
-    height: 3.5rem;
+    .mark rect {
+        fill: var(--mud-palette-primary);
+    }
+
+    .mark polyline {
+        fill: none;
+        stroke: var(--mud-palette-primary-text);
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+.name {
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.tagline {
+    font-size: 13px;
+    color: var(--mud-palette-text-secondary);
+    padding-left: 10px;
+    border-left: 1px solid var(--mud-palette-lines-default);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nav {
+    display: flex;
+    gap: 4px;
+    align-self: stretch;
+}
+
+    .nav button {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border: 0;
+        background: none;
+        color: var(--mud-palette-text-secondary);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+        .nav button:hover:not(:disabled) {
+            color: var(--mud-palette-text-primary);
+        }
+
+        .nav button[aria-current="page"] {
+            color: var(--mud-palette-text-primary);
+        }
+
+            .nav button[aria-current="page"]::after {
+                content: "";
+                position: absolute;
+                left: 12px;
+                right: 12px;
+                bottom: -1px;
+                height: 2px;
+                background: var(--mud-palette-primary);
+            }
+
+        .nav button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .nav button:focus-visible {
+            outline-offset: -4px;
+        }
+
+.count {
+    font-size: 12px;
+    line-height: 18px;
+    padding: 0 7px;
+    border-radius: 9px;
+    /* Um tom do texto, e não o background-gray: no escuro ele é quase igual ao fundo da barra. */
+    background: color-mix(in srgb, var(--mud-palette-text-secondary) 16%, transparent);
+    color: var(--mud-palette-text-secondary);
+}
+
+.actions {
+    margin-left: auto;
     display: flex;
     align-items: center;
+    gap: 2px;
+    color: var(--mud-palette-text-secondary);
 }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        white-space: nowrap;
-        margin-left: 1.5rem;
-        text-decoration: none;
-    }
-
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
-    }
-
-    .top-row ::deep a:first-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-@media (max-width: 640.98px) {
-    .top-row {
-        justify-content: space-between;
-    }
-
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
-    }
+.page {
+    box-sizing: border-box;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px;
 }
 
-@media (min-width: 641px) {
+/* Celular: o nome e as ações numa linha, a navegação embaixo, com a largura toda. */
+@media (max-width: 599.98px) {
+    .topbar {
+        flex-wrap: wrap;
+        height: auto;
+        gap: 0;
+        padding: 0 8px 0 16px;
+    }
+
+    .brand {
+        height: 52px;
+    }
+
+    .tagline {
+        display: none;
+    }
+
+    .actions {
+        height: 52px;
+    }
+
+    .nav {
+        order: 3;
+        width: calc(100% + 24px);
+        height: 44px;
+        margin: 0 -8px 0 -16px;
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+
+        .nav button {
+            flex: 1;
+            justify-content: center;
+        }
+
     .page {
-        flex-direction: row;
+        padding: 16px;
     }
+}
 
-    .sidebar {
-        width: 250px;
-        height: 100vh;
-        position: sticky;
-        top: 0;
-    }
-
-    .top-row {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-    }
-
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
-    }
-
-    .top-row, article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
+/* Entre o celular e o computador, a frase ao lado do nome sai antes de apertar a navegação. */
+@media (min-width: 600px) and (max-width: 899.98px) {
+    .tagline {
+        display: none;
     }
 }

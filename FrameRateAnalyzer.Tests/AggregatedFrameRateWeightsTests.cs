@@ -27,10 +27,11 @@ public class AggregatedFrameRateWeightsTests
     public void StandardWeights_AreSquareRootOfTwoToTheLog10OfThePercentile()
     {
         // Avg conta como 100% (log₁₀ = 2), 10% → 1, 1% → 0, 0,1% → -1.
-        Assert.Equal(Math.Pow(Math.Sqrt(2), 2), AggregatedFrameRateWeights.StandardAverageWeight, 12);
-        Assert.Equal(Math.Pow(Math.Sqrt(2), 1), AggregatedFrameRateWeights.StandardTenPercentLowWeight, 12);
-        Assert.Equal(Math.Pow(Math.Sqrt(2), 0), AggregatedFrameRateWeights.StandardOnePercentLowWeight, 12);
-        Assert.Equal(Math.Pow(Math.Sqrt(2), -1), AggregatedFrameRateWeights.StandardZeroPointOnePercentLowWeight, 12);
+        // As constantes vão como "expected" porque o analisador do xUnit (xUnit2000) exige; o teste é o mesmo.
+        Assert.Equal(AggregatedFrameRateWeights.StandardAverageWeight, Math.Pow(Math.Sqrt(2), 2), 12);
+        Assert.Equal(AggregatedFrameRateWeights.StandardTenPercentLowWeight, Math.Pow(Math.Sqrt(2), 1), 12);
+        Assert.Equal(AggregatedFrameRateWeights.StandardOnePercentLowWeight, Math.Pow(Math.Sqrt(2), 0), 12);
+        Assert.Equal(AggregatedFrameRateWeights.StandardZeroPointOnePercentLowWeight, Math.Pow(Math.Sqrt(2), -1), 12);
     }
 
     [Fact]

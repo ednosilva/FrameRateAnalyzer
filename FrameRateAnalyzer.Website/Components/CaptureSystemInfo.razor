@@ -1,53 +1,65 @@
-@* Dados do sistema dos arquivos de uma captura, mostrados ao expandir a linha na aba Files. As colunas em que
+@* Dados do sistema dos arquivos de uma captura, mostrados ao expandir a linha na tela Files. As colunas em que
    os arquivos discordam ficam destacadas: driver ou configuração diferentes costumam explicar runs inconsistentes. *@
-<MudSimpleTable Dense Bordered Style="overflow-x: auto;">
-    <thead>
-        <tr>
-            @foreach (InfoColumn column in Columns)
-            {
-                <th style="@HighlightStyle(column)">@column.Title</th>
-            }
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (CapFrameXData file in Files)
-        {
-            <tr>
-                @foreach (InfoColumn column in Columns)
+<div class="system-info">
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr>
+                    @foreach (InfoColumn column in Columns)
+                    {
+                        <th style="@HighlightStyle(column)">@column.Title</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (CapFrameXData file in Files)
                 {
-                    <td style="@HighlightStyle(column)">@(column.Value(file) ?? "—")</td>
+                    <tr>
+                        @foreach (InfoColumn column in Columns)
+                        {
+                            <td class="@(column.Numeric ? "num" : null)" style="@HighlightStyle(column)">@(column.Value(file) ?? "—")</td>
+                        }
+                    </tr>
                 }
-            </tr>
-        }
-    </tbody>
-</MudSimpleTable>
+            </tbody>
+        </table>
+    </div>
 
-@if (differingColumns.Any())
-{
-    <MudText Typo="Typo.caption" Class="mt-1">
-        Highlighted columns differ between the files of this capture.
-    </MudText>
-}
+    <p class="note">
+        @if (differingColumns.Any())
+        {
+            @:Highlighted columns differ between the files of this capture.
+        }
+        else if (Files.Count > 1)
+        {
+            @($"The {Files.Count} files share the same system data.")
+        }
+        else
+        {
+            @:System data recorded by CapFrameX in the file.
+        }
+    </p>
+</div>
 
 @code {
     [Parameter, EditorRequired]
     public IList<CapFrameXData> Files { get; set; } = [];
 
-    private sealed record InfoColumn(string Title, Func<CapFrameXData, string?> Value, bool Compare = true);
+    private sealed record InfoColumn(string Title, Func<CapFrameXData, string?> Value, bool Compare = true, bool Numeric = false);
 
     private static readonly IReadOnlyList<InfoColumn> Columns =
     [
         new("File", f => f.FileName, Compare: false),
-        new("Date", f => f.Info?.CreationDate.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Compare: false),
-        new("Runs", f => FrameRateCaptureReader.GetRunHashes(f).Count().ToString(CultureInfo.InvariantCulture), Compare: false),
+        new("Date", f => f.Info?.CreationDate.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Compare: false, Numeric: true),
+        new("Runs", f => FrameRateCaptureReader.GetRunHashes(f).Count().ToString(CultureInfo.InvariantCulture), Compare: false, Numeric: true),
         new("Motherboard", f => f.Info?.Motherboard),
         new("OS", f => f.Info?.OS),
-        new("GPU Driver", f => f.Info?.GPUDriverVersion ?? f.Info?.DriverPackage ?? f.Info?.BaseDriverVersion),
+        new("GPU driver", f => f.Info?.GPUDriverVersion ?? f.Info?.DriverPackage ?? f.Info?.BaseDriverVersion),
         new("API", f => f.Info?.ApiInfo),
         new("ReBAR", f => f.Info?.ResizableBar),
         new("HAGS", f => f.Info?.HAGS),
         new("Game Mode", f => f.Info?.WinGameMode),
-        new("Presentation Mode", f => f.Info?.PresentationMode),
+        new("Presentation mode", f => f.Info?.PresentationMode),
         new("Resolution", f => f.Info?.ResolutionInfo),
         new("CapFrameX", f => f.Info?.AppVersion)
     ];

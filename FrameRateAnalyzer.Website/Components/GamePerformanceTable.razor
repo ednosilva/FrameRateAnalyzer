@@ -3,89 +3,101 @@
 
 @* Desempenho de cada hardware em cada teste, relativo à referência no mesmo teste. Mostra onde um hardware
    ganha ou perde, o que a média geral esconde. A última linha é o resultado geral (razão dos FPS agregados). *@
-<MudPaper Elevation="0" Outlined Class="pa-3">
-    <MudStack Row AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2" Class="mb-2">
-        <MudStack Spacing="0">
-            <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">Relative Performance by Game</MudText>
-            <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">@Weights.Formula</MudText>
-        </MudStack>
-        <MudSpacer />
-        @* Só as fórmulas marcadas no seletor da seção Overall. *@
-        <MudSelect T="AggregatedFrameRateWeights"
-                   Value="Weights"
-                   ValueChanged="OnWeightsChanged"
-                   ToStringFunc="@(w => w?.Name)"
-                   Label="Aggregation Formula"
-                   Dense
-                   Style="min-width:280px"
-                   FullWidth="false">
-            @foreach (AggregatedFrameRateWeights weights in WeightsOptions)
-            {
-                <MudSelectItem Value="@weights">@weights.Name</MudSelectItem>
-            }
-        </MudSelect>
-        <MudSelect T="FrameRateCaptureGroup"
-                   Value="reference"
-                   ValueChanged="OnReferenceChanged"
-                   ToStringFunc="@(g => g == null ? string.Empty : Label(g))"
-                   Label="Reference"
-                   Dense
-                   Style="min-width:220px"
-                   FullWidth="false">
-            @foreach (FrameRateCaptureGroup group in orderedGroups)
-            {
-                <MudSelectItem Value="@group">@Label(group)</MudSelectItem>
-            }
-        </MudSelect>
-    </MudStack>
+<div class="heat">
+    <div class="head">
+        <div>
+            <h3>Relative performance by game</h3>
+            <p class="caption">@Weights.Formula</p>
+        </div>
+        <div class="selects">
+            @* Só as fórmulas marcadas no seletor da seção Overall. *@
+            <MudSelect T="AggregatedFrameRateWeights"
+                       Value="Weights"
+                       ValueChanged="OnWeightsChanged"
+                       ToStringFunc="@(w => w?.Name)"
+                       Label="Aggregation formula"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Dense
+                       Class="select-formula"
+                       FullWidth>
+                @foreach (AggregatedFrameRateWeights weights in WeightsOptions)
+                {
+                    <MudSelectItem Value="@weights">@weights.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="FrameRateCaptureGroup"
+                       Value="reference"
+                       ValueChanged="OnReferenceChanged"
+                       ToStringFunc="@(g => g == null ? string.Empty : Label(g))"
+                       Label="Reference"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Dense
+                       Class="select-reference"
+                       FullWidth>
+                @foreach (FrameRateCaptureGroup group in orderedGroups)
+                {
+                    <MudSelectItem Value="@group">@Label(group)</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+    </div>
 
     @if (reference != null)
     {
-        <MudSimpleTable Dense Hover Bordered Style="overflow-x: auto;">
-            <thead>
-                <tr>
-                    <th style="@StickyStyle">Game</th>
-                    @foreach (FrameRateCaptureGroup group in orderedGroups)
-                    {
-                        <th style="text-align: right; @(group == reference ? "font-weight: 700;" : string.Empty)">@Label(group)</th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (string game in gameContexts)
-                {
+        <div class="scroll">
+            <table>
+                <thead>
                     <tr>
-                        <td style="@StickyStyle">@game</td>
+                        <th class="test">Test</th>
                         @foreach (FrameRateCaptureGroup group in orderedGroups)
                         {
-                            double ratio = relativeByGroup[group].GetValueOrDefault(game, double.NaN);
-                            FrameRateCapture? capture = group.Captures.FirstOrDefault(c => c.GameContext == game);
+                            <th class="@(group == reference ? "ref" : null)">
+                                @Label(group)@if (group == reference)
+                                {
+                                    <span class="tag">ref</span>
+                                }
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (string game in gameContexts)
+                    {
+                        <tr>
+                            <td class="test">@game</td>
+                            @foreach (FrameRateCaptureGroup group in orderedGroups)
+                            {
+                                double ratio = relativeByGroup[group].GetValueOrDefault(game, double.NaN);
+                                FrameRateCapture? capture = group.Captures.FirstOrDefault(c => c.GameContext == game);
 
-                            <td style="text-align: right; @CellStyle(ratio)"
-                                title="@(capture == null ? null : $"{FormatFps(capture.Stats.AggregatedFrameRate(Weights))} FPS")">
+                                <td class="num @(group == reference ? "ref" : null)" style="@CellStyle(ratio)"
+                                    title="@(capture == null ? null : $"{FormatFps(capture.Stats.AggregatedFrameRate(Weights))} FPS")">
+                                    @FormatRatio(ratio)
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td class="test">Overall (geomean)</td>
+                        @foreach (FrameRateCaptureGroup group in orderedGroups)
+                        {
+                            double ratio = group.Stats.AggregatedFrameRate(Weights) / reference.Stats.AggregatedFrameRate(Weights);
+
+                            <td class="num @(group == reference ? "ref" : null)" style="@CellStyle(ratio)"
+                                title="@($"{FormatFps(group.Stats.AggregatedFrameRate(Weights))} FPS")">
                                 @FormatRatio(ratio)
                             </td>
                         }
                     </tr>
-                }
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td style="@StickyStyle font-weight: 700;">Overall (Geomean)</td>
-                    @foreach (FrameRateCaptureGroup group in orderedGroups)
-                    {
-                        double ratio = group.Stats.AggregatedFrameRate(Weights) / reference.Stats.AggregatedFrameRate(Weights);
-
-                        <td style="text-align: right; font-weight: 700; @CellStyle(ratio)"
-                            title="@($"{FormatFps(group.Stats.AggregatedFrameRate(Weights))} FPS")">
-                            @FormatRatio(ratio)
-                        </td>
-                    }
-                </tr>
-            </tfoot>
-        </MudSimpleTable>
+                </tfoot>
+            </table>
+        </div>
     }
-</MudPaper>
+</div>
 
 @code {
     [Parameter, EditorRequired]
@@ -114,7 +126,11 @@
     /// </summary>
     private const double FullColorRatio = 1.3;
 
-    private const string StickyStyle = "position: sticky; left: 0; background-color: var(--mud-palette-surface); z-index: 1;";
+    /// <summary>
+    /// Intensidade máxima da cor da célula (% de verde ou vermelho sobre o fundo). Com 45%, uma diferença de 14% já
+    /// pintava a célula de vermelho forte, como se fosse um problema.
+    /// </summary>
+    private const double MaxColorPercent = 30;
 
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -177,7 +193,7 @@
         if (!double.IsFinite(ratio) || ratio <= 0)
             return string.Empty;
 
-        double intensity = Math.Min(Math.Abs(Math.Log(ratio)) / Math.Log(FullColorRatio), 1) * 45;
+        double intensity = Math.Min(Math.Abs(Math.Log(ratio)) / Math.Log(FullColorRatio), 1) * MaxColorPercent;
         string color = ratio >= 1 ? "var(--mud-palette-success)" : "var(--mud-palette-error)";
 
         return $"background-color: color-mix(in srgb, {color} {intensity.ToString("F0", Invariant)}%, transparent);";

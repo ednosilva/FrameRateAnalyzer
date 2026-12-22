@@ -5,27 +5,40 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Frame Rate Analyzer</title>
+    <meta name="description" content="Compare CapFrameX captures across hardware: average and low FPS, aggregated frame rate and relative performance, game by game." />
     <base href="/" />
-    <link rel="stylesheet" href="css/app.css" />
-    <link rel="icon" type="image/png" href="favicon.png" />
-    <link href="FrameRateAnalyzer.Website.styles.css" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link href="_content/MudBlazor/MudBlazor.min.css?v=1" rel="stylesheet" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="FrameRateAnalyzer.Website.styles.css" rel="stylesheet" />
+    <script>
+        // Tema escolhido no site (ThemeState, no localStorage), aplicado à tela de carregamento antes do Blazor subir.
+        // Sem escolha, a tela segue o sistema (prefers-color-scheme, em app.css).
+        try {
+            const theme = localStorage.getItem("theme");
+            if (theme === "Light" || theme === "Dark")
+                document.documentElement.dataset.theme = theme.toLowerCase();
+        } catch { }
+    </script>
 </head>
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <div class="loading">
+            <svg class="loading-mark" viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="7" />
+                <polyline points="4,20 9,20 11.5,18.5 14,20 16.5,20 18.5,7 20.5,20 23,20 25.5,18.5 28,20" />
+            </svg>
+            <div class="loading-name">Frame Rate Analyzer</div>
+            <div class="loading-bar" role="progressbar" aria-label="Loading"><div></div></div>
+        </div>
     </div>
 
-    <div id="blazor-error-ui">
-        An unhandled error has occurred.
+    <div id="blazor-error-ui" role="alert">
+        Something went wrong and the page stopped working.
         <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+        <button type="button" class="dismiss" aria-label="Dismiss">✕</button>
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js?v=1"></script>

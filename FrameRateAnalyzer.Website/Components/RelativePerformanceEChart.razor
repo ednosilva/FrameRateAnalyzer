@@ -1,14 +1,35 @@
 @inject ThemeState Theme
 
 @* Desempenho relativo (ECharts): uma série por conjunto de pesos. Cada série divide o FPS agregado de cada hardware
-   pelo FPS agregado da referência com os mesmos pesos. Clicar numa barra torna aquele hardware a referência. *@
-<ChartCard Title="@Title" Caption="@($"Reference: {Label(reference)}. Click a bar to change it.")">
-    <EChart Option="option" Height="height" OnClick="SelectReference" />
+   pelo FPS agregado da referência com os mesmos pesos. Clicar numa barra torna aquele hardware a referência; o menu
+   na legenda faz o mesmo pelo teclado. *@
+<ChartCard Title="@Title">
+    <CaptionContent>
+        <span class="reference">
+            Reference:
+            <MudMenu Label="@Label(reference)"
+                     EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                     Size="Size.Small"
+                     Dense
+                     Class="reference-menu"
+                     aria-label="Change the reference">
+                @for (int i = 0; i < ordered.Count; i++)
+                {
+                    int index = i;
+                    <MudMenuItem OnClick="@(() => SelectReference(index))">@Label(ordered[index])</MudMenuItem>
+                }
+            </MudMenu>
+            <span class="hint">or click a bar</span>
+        </span>
+    </CaptionContent>
+    <ChildContent>
+        <EChart Option="option" Height="height" OnClick="SelectReference" />
+    </ChildContent>
 </ChartCard>
 
 @code {
     [Parameter]
-    public string Title { get; set; } = "Relative Performance";
+    public string Title { get; set; } = "Relative performance";
 
     [Parameter, EditorRequired]
     public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
@@ -37,7 +58,7 @@
         ordered = BenchmarkResults.OrderByDescending(r => r.Stats.AggregatedFrameRate(Weights[0])).ToList();
         reference = ordered[0];
         initialReference = reference;
-        height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.ThickBar);
+        height = EChartOptions.Height(ordered.Count, Weights.Count, EChartOptions.ThickBar, referenceLine: true);
 
         // Limite do eixo com a referência inicial: o maior valor, para a barra mais longa ir até a borda.
         initialMax = EChartOptions.FiniteMax(Weights.SelectMany(w => ordered.Select(r => Relative(r, w))));

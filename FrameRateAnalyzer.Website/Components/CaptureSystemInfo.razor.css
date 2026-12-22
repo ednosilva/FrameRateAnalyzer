@@ -1,0 +1,41 @@
+/* Tabela simples, sem moldura: fica dentro da linha expandida da grade, que já tem o fundo cinza. */
+.system-info {
+    padding: 4px 0 8px 40px;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+th, td {
+    padding: 6px 16px 6px 0;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+th {
+    color: var(--mud-palette-text-secondary);
+    font-weight: 500;
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.note {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 599.98px) {
+    .system-info {
+        padding-left: 0;
+    }
+}

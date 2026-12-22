@@ -1,0 +1,291 @@
+/* Tela Files. Os elementos dos componentes do MudBlazor (grade, botões, campo de arquivo) só recebem estas regras
+   pelo ::deep. */
+
+.files {
+    position: relative;
+}
+
+    .files ::deep .mud-file-upload {
+        margin: 0;
+        width: 100%;
+    }
+
+    /* O campo de arquivo do MudFileUpload: invisível, e por cima da tela inteira só enquanto se arrasta
+       (DragAndDrop), para receber os arquivos soltos em qualquer ponto. */
+    .files ::deep .files-drop-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        z-index: 20;
+        cursor: copy;
+    }
+
+/* ---------- Sem capturas ---------- */
+
+.empty {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    background: var(--mud-palette-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+}
+
+.drop {
+    position: relative;
+    margin: 20px;
+    padding: 56px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+    border: 1.5px dashed var(--mud-palette-lines-inputs);
+    border-radius: var(--radius-md);
+    background: var(--mud-palette-background);
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.files.dragging .drop {
+    border-color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-background));
+}
+
+    .drop ::deep .drop-icon {
+        font-size: 40px;
+        color: var(--mud-palette-text-secondary);
+    }
+
+    .drop h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+
+    .drop p {
+        max-width: 460px;
+        margin: 0 0 8px;
+        color: var(--mud-palette-text-secondary);
+    }
+
+    .drop ::deep .drop-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+    }
+
+.about {
+    padding: 32px 32px 32px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+    .about h2 {
+        margin: 0;
+        font-size: 0.9375rem;
+        font-weight: 600;
+    }
+
+    .about ol {
+        margin: 0;
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        color: var(--mud-palette-text-secondary);
+    }
+
+    .about b {
+        color: var(--mud-palette-text-primary);
+        font-weight: 500;
+    }
+
+/* ---------- Com capturas ---------- */
+
+.head {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    margin-bottom: 16px;
+}
+
+    .head h1 {
+        margin: 0;
+        font-size: 1.375rem;
+        font-weight: 600;
+    }
+
+.summary {
+    margin: 2px 0 0;
+    font-size: 0.875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.actions {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+    .actions ::deep .remove-all {
+        color: var(--mud-palette-text-secondary);
+    }
+
+        .actions ::deep .remove-all:hover {
+            color: var(--mud-palette-error);
+            background-color: color-mix(in srgb, var(--mud-palette-error) 8%, transparent);
+        }
+
+.files ::deep .captures {
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+    /* A grade cresce com as linhas até a altura da janela e então rola por dentro, com o cabeçalho fixo. */
+    .files ::deep .captures .mud-table-container {
+        max-height: calc(100vh - var(--app-chrome) - 72px);
+        overflow: auto;
+        /* A altura das linhas tem fração de pixel; sem esta folga, o arredondamento do scrollHeight mostrava a barra
+           de rolagem com a tabela inteira visível. */
+        padding-bottom: 1px;
+    }
+
+    .files ::deep .captures .mud-table-cell {
+        padding-left: 12px;
+        padding-right: 12px;
+        white-space: nowrap;
+    }
+
+    .files ::deep .captures th.mud-table-cell {
+        color: var(--mud-palette-text-secondary);
+        font-weight: 500;
+    }
+
+    /* O botão de ordenar (invisível até o mouse passar) ocupa espaço ao lado do título: menor, ele toma menos
+       largura da tabela. */
+    .files ::deep .captures .sort-direction-icon {
+        padding: 2px;
+    }
+
+    .files ::deep .captures .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Nas colunas de números, o título encosta à direita, como os valores, e o botão de ordenar fica à esquerda dele. */
+    .files ::deep .captures th.num .column-header {
+        flex-direction: row-reverse;
+        justify-content: flex-start;
+    }
+
+    .files ::deep .captures .part-same {
+        color: var(--mud-palette-text-secondary);
+    }
+
+    .files ::deep .captures .part-varies {
+        font-weight: 500;
+    }
+
+    .files ::deep .captures .unreliable {
+        font-style: italic;
+        color: color-mix(in srgb, var(--mud-palette-warning) 65%, var(--mud-palette-text-primary));
+    }
+
+    .files ::deep .captures tr.inconsistent > td {
+        background-color: color-mix(in srgb, var(--mud-palette-warning) 10%, transparent);
+    }
+
+    /* Linha expandida (CaptureSystemInfo): fundo um pouco diferente, para se ler como detalhe da linha de cima. */
+    .files ::deep .captures td.mud-table-child-content {
+        background-color: var(--mud-palette-background-gray);
+    }
+
+    .files ::deep .captures .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 6px;
+        border-radius: 50%;
+        background: var(--mud-palette-warning);
+        vertical-align: 1px;
+    }
+
+    .files ::deep .captures .group-title span {
+        margin-left: 8px;
+        font-weight: 400;
+        color: var(--mud-palette-text-secondary);
+    }
+
+    .files ::deep .captures .group-title b {
+        font-weight: 600;
+    }
+
+    .files ::deep .captures .remove-cell {
+        width: 48px;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .files ::deep .captures .remove {
+        color: var(--mud-palette-text-secondary);
+    }
+
+        .files ::deep .captures .remove:hover {
+            color: var(--mud-palette-error);
+        }
+
+/* Aviso enquanto se arrastam arquivos sobre a tela com capturas. Não recebe o mouse: o campo de arquivo, por cima
+   dele, é que recebe a soltura. */
+.drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 2px dashed var(--mud-palette-primary);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--mud-palette-surface) 88%, transparent);
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.files.dragging .drop-overlay {
+    display: flex;
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 599.98px) {
+    .empty {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .drop {
+        margin: 12px;
+        padding: 32px 16px;
+    }
+
+    .about {
+        padding: 8px 20px 24px;
+    }
+
+    .actions {
+        margin-left: 0;
+    }
+
+    /* No celular, a página rola inteira; uma grade com rolagem própria ficaria presa numa faixa estreita. */
+    .files ::deep .captures .mud-table-container {
+        max-height: none;
+    }
+}

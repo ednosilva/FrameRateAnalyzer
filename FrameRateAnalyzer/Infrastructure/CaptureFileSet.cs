@@ -1,4 +1,5 @@
 using FrameRateAnalyzer.Domain;
+using System.Globalization;
 
 namespace FrameRateAnalyzer.Infrastructure;
 
@@ -9,7 +10,8 @@ public enum CaptureFileMessageSeverity
 }
 
 /// <summary>
-/// Aviso gerado ao carregar arquivos, para a interface mostrar.
+/// Aviso gerado ao carregar arquivos, para a interface mostrar. O texto é em inglês, como a interface; os nomes dos
+/// arquivos vão nele.
 /// </summary>
 public sealed record CaptureFileMessage(CaptureFileMessageSeverity Severity, string Text);
 
@@ -49,7 +51,7 @@ public class CaptureFileSet
         {
             if (files.Concat(accepted).Any(f => f.FileName == file.FileName))
             {
-                messages.Add(new(CaptureFileMessageSeverity.Warning, $"O arquivo {file.FileName} já foi carregado."));
+                messages.Add(new(CaptureFileMessageSeverity.Warning, $"{file.FileName} is already loaded."));
                 continue;
             }
 
@@ -60,15 +62,15 @@ public class CaptureFileSet
             if (repeatedHashes.Count == runHashes.Count)
             {
                 messages.Add(new(CaptureFileMessageSeverity.Warning,
-                    $"O arquivo {file.FileName} foi ignorado: as runs dele já foram carregadas por {repeatedFrom}."));
+                    $"{file.FileName} was skipped: all its runs were already loaded from {repeatedFrom}."));
                 continue;
             }
 
             if (repeatedHashes.Any())
             {
                 messages.Add(new(CaptureFileMessageSeverity.Warning,
-                    $"{file.FileName}: {repeatedHashes.Count} de {runHashes.Count} runs já foram carregadas por " +
-                    $"{repeatedFrom} e serão ignoradas."));
+                    $"{file.FileName}: {repeatedHashes.Count} of {runHashes.Count} runs were already loaded from " +
+                    $"{repeatedFrom} and are ignored."));
             }
 
             foreach (string hash in runHashes)
@@ -92,7 +94,7 @@ public class CaptureFileSet
             // ficaria na lista e quebraria todos os carregamentos seguintes.
             Rebuild(previousFiles);
             messages.Add(new(CaptureFileMessageSeverity.Error,
-                $"Não foi possível processar os arquivos selecionados: {ex.Message}"));
+                $"Could not process the selected files: {ex.Message}"));
             return messages;
         }
 
@@ -101,8 +103,8 @@ public class CaptureFileSet
         foreach (FrameRateCapture capture in Captures.Where(c => c.HasInconsistentRuns && c.Runs.Any(r => newRunHashes.Contains(r.Hash))))
         {
             messages.Add(new(CaptureFileMessageSeverity.Warning,
-                $"{capture}: as runs diferem {capture.RunsAverageSpread:P0} no FPS médio. " +
-                "Confira se todas são da mesma resolução e configuração."));
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{capture.GameContext} on {capture.Cpu}, {capture.Gpu}, {capture.Memory}: the runs differ by {capture.RunsAverageSpread * 100:0}% in average FPS. Check that they all use the same resolution and settings.")));
         }
 
         return messages;

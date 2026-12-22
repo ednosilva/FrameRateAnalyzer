@@ -1,0 +1,66 @@
+/* A cor do aviso vem de --notice, misturada com o fundo: funciona nos dois temas (veja WarningHighlight). */
+.notice {
+    --notice: var(--mud-palette-warning);
+    border: 1px solid color-mix(in srgb, var(--notice) 35%, transparent);
+    background: color-mix(in srgb, var(--notice) 8%, var(--mud-palette-surface));
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+}
+
+    .notice.info {
+        --notice: var(--mud-palette-info);
+    }
+
+    .notice.error {
+        --notice: var(--mud-palette-error);
+    }
+
+.line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+}
+
+summary.line {
+    cursor: pointer;
+    list-style: none;
+}
+
+    summary.line::-webkit-details-marker {
+        display: none;
+    }
+
+.notice ::deep .notice-icon {
+    flex: none;
+    color: color-mix(in srgb, var(--notice) 75%, var(--mud-palette-text-primary));
+}
+
+.text {
+    flex: 1;
+    min-width: 0;
+}
+
+    .text b {
+        font-weight: 600;
+    }
+
+.more {
+    flex: none;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--notice) 65%, var(--mud-palette-text-primary));
+}
+
+    .more::after {
+        content: " ▾";
+    }
+
+details[open] .more::after {
+    content: " ▴";
+}
+
+.body {
+    padding: 0 14px 12px 44px;
+    max-width: 960px;
+    color: var(--mud-palette-text-secondary);
+}

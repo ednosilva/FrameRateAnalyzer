@@ -2,16 +2,20 @@ using FrameRateAnalyzer.Website;
 using FrameRateAnalyzer.Website.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using MudBlazor;
 using MudBlazor.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
-builder.Services.AddMudServices();
+// Notificações embaixo, à direita: no alto, cobriam os botões das telas (Load files, Report).
+builder.Services.AddMudServices(config =>
+    config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomRight);
 
-// Os arquivos carregados e os filtros ficam aqui, e não nas abas: o MudTabs só renderiza a aba visível,
-// e o estado se perderia ao trocar de aba.
+// Os arquivos carregados e os filtros ficam aqui, e não nas telas: o Home só renderiza a tela visível (ViewState),
+// e o estado se perderia ao trocar de tela.
 builder.Services.AddScoped<CaptureSession>();
 builder.Services.AddScoped<ThemeState>();
+builder.Services.AddScoped<ViewState>();
 
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");

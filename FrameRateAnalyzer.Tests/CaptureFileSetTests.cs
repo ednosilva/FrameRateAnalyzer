@@ -42,7 +42,7 @@ public class CaptureFileSetTests
         IList<CaptureFileMessage> messages = set.Add([File("a.json", runs: ("r2", 70))]);
 
         Assert.Single(set.Files);
-        Assert.Contains("já foi carregado", Assert.Single(messages).Text);
+        Assert.Equal("a.json is already loaded.", Assert.Single(messages).Text);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class CaptureFileSetTests
         IList<CaptureFileMessage> messages = set.Add([File("copia.json", runs: [("r1", 60), ("r2", 90)])]);
 
         Assert.Single(set.Files);
-        Assert.Equal("O arquivo copia.json foi ignorado: as runs dele já foram carregadas por original.json.",
+        Assert.Equal("copia.json was skipped: all its runs were already loaded from original.json.",
             Assert.Single(messages).Text);
     }
 
@@ -64,7 +64,7 @@ public class CaptureFileSetTests
 
         IList<CaptureFileMessage> messages = set.Add([File("parcial.json", runs: [("r2", 50), ("r3", 80)])]);
 
-        Assert.Contains(messages, m => m.Text == "parcial.json: 1 de 2 runs já foram carregadas por original.json e serão ignoradas.");
+        Assert.Contains(messages, m => m.Text == "parcial.json: 1 of 2 runs were already loaded from original.json and are ignored.");
         Assert.Equal(["r1", "r2", "r3"], set.Captures.Single().Runs.Select(r => r.Hash));
     }
 
@@ -84,7 +84,7 @@ public class CaptureFileSetTests
     {
         IList<CaptureFileMessage> messages = set.Add([File("a.json", runs: [("r1", 60), ("r2", 90)])]);
 
-        Assert.Contains("as runs diferem 50", Assert.Single(messages).Text);
+        Assert.Contains("the runs differ by 50% in average FPS", Assert.Single(messages).Text);
     }
 
     [Fact]

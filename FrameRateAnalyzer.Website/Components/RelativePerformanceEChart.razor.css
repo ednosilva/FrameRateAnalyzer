@@ -1,0 +1,24 @@
+.reference {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 2px;
+}
+
+    /* O botão do menu, do tamanho do texto da legenda: só o nome da referência, em azul, com a seta. */
+    .reference ::deep .reference-menu .mud-button-root {
+        min-width: 0;
+        padding: 0 2px 0 6px;
+        font-size: inherit;
+        font-weight: 500;
+        line-height: inherit;
+        color: var(--mud-palette-primary);
+    }
+
+        .reference ::deep .reference-menu .mud-button-root .mud-button-icon-end {
+            margin-left: 0;
+        }
+
+.hint {
+    margin-left: 4px;
+}
