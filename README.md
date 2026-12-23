@@ -9,6 +9,7 @@ A interface é um site em Blazor WebAssembly. Ele roda inteiro no navegador, ent
 ## Funcionalidades
 
 - Leitura de vários arquivos JSON do CapFrameX de uma vez (até 100 por seleção, 20 MB cada).
+- Capturas de exemplo, para experimentar sem ter as suas: **Try with sample data**, na tela Files vazia, carrega dois jogos em três configurações de memória e abre a tela Analysis. O mesmo conjunto pode ser baixado em [capframex-samples.zip](FrameRateAnalyzer.Website/wwwroot/samples/capframex-samples.zip).
 - Tabela com uma linha por captura: jogo, configuração gráfica, CPU, GPU, memória, número de runs, variação entre runs, FPS (médio, 10% low, 1% low e 0,1% low) e quantos frames entram no 0,1% low. A tabela pode ser agrupada por coluna.
 - Dados do sistema de cada captura: expandir a linha mostra os arquivos dela, com placa-mãe, sistema operacional, driver da GPU, API, ReBAR, HAGS, Game Mode, modo de apresentação, resolução e versão do CapFrameX. As colunas em que os arquivos discordam (por exemplo, drivers diferentes) ficam destacadas.
 - Remoção de capturas, uma a uma (remove os arquivos dela) ou todas de uma vez, sem recarregar a página.
@@ -146,6 +147,7 @@ FrameRateAnalyzer.Website/
 ├── Pages/Home.razor                    # página única: só as abas Files e Analysis
 ├── Services/
 │   ├── CaptureSession.cs               # estado compartilhado pelas abas (arquivos, filtros, agregação, resultados)
+│   ├── SampleCaptures.cs               # busca e lê as capturas de exemplo (wwwroot/samples)
 │   └── ThemeState.cs                   # tema claro/escuro (System, Light ou Dark)
 ├── Components/
 │   ├── FilesTab.razor                  # upload, tabela, remoção, exportação

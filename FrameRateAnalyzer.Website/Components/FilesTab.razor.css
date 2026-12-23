@@ -69,6 +69,13 @@
         color: var(--mud-palette-text-secondary);
     }
 
+    .drop-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 12px;
+    }
+
     .drop ::deep .drop-progress {
         position: absolute;
         left: 0;

@@ -1,4 +1,6 @@
 @inject CaptureSession Session
+@inject ViewState View
+@inject SampleCaptures Samples
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject IDialogService DialogService
@@ -27,12 +29,20 @@
                             The JSON files from the CapFrameX Captures folder. Load several at once: runs of the same
                             game, settings and hardware become one capture.
                         </p>
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   OnClick="@upload.OpenFilePickerAsync"
-                                   Disabled="loading">
-                            Choose files
-                        </MudButton>
+                        <div class="drop-actions">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       OnClick="@upload.OpenFilePickerAsync"
+                                       Disabled="loading">
+                                Choose files
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined" OnClick="LoadSamples" Disabled="loading">
+                                Try with sample data
+                            </MudButton>
+                        </div>
+                        <MudLink Href="@SampleCaptures.ZipUrl" download="capframex-samples.zip" Typo="Typo.body2">
+                            Download the sample files (.zip)
+                        </MudLink>
                         @if (loading)
                         {
                             <MudProgressLinear Indeterminate Color="Color.Primary" Class="drop-progress" />
@@ -275,6 +285,28 @@
                 Snackbar.Add(message.Text,
                     message.Severity == CaptureFileMessageSeverity.Error ? Severity.Error : Severity.Warning);
             }
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Carrega as capturas de exemplo e abre a Analysis, que é onde se vê o que o site faz com elas.
+    /// </summary>
+    private async Task LoadSamples()
+    {
+        loading = true;
+
+        try
+        {
+            Session.AddFiles(await Samples.LoadAsync());
+            View.Show(AppView.Analysis);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or CaptureFileException)
+        {
+            Snackbar.Add("Could not load the sample data. Check your connection and try again.", Severity.Error);
         }
         finally
         {
