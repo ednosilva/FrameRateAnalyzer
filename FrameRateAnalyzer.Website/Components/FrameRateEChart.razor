@@ -1,6 +1,6 @@
 @inject ThemeState Theme
 
-@* Métricas de FPS de cada hardware (ECharts), ordenados pelo Avg. Só aparecem as métricas com peso maior que zero
+@* Métricas de FPS de cada hardware (ECharts), ordenados pelo FPS agregado. Só aparecem as métricas com peso maior que zero
    em algum dos conjuntos de pesos escolhidos. *@
 <ChartCard Title="@Title" Caption="@Caption">
     <EChart Option="option" Height="height" />
@@ -17,7 +17,7 @@
     public IList<FrameRateBenchmarkResult> BenchmarkResults { get; set; } = [];
 
     /// <summary>
-    /// Conjuntos de pesos escolhidos; uma métrica entra no gráfico se tiver peso positivo em algum deles.
+    /// Conjuntos de pesos escolhidos; uma métrica entra no gráfico se tiver peso positivo em algum deles. O primeiro define a ordem.
     /// </summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<AggregatedFrameRateWeights> Weights { get; set; } = [AggregatedFrameRateWeights.AllStats];
@@ -34,7 +34,12 @@
 
     protected override void OnInitialized()
     {
-        List<FrameRateBenchmarkResult> ordered = BenchmarkResults.OrderByDescending(r => r.Stats.Average).ToList();
+        // A mesma ordem dos outros gráficos: pelo FPS agregado, e não pelo Avg, que pode dar outra quando os lows
+        // discordam dele. NaN fica por último; o Avg desempata.
+        List<FrameRateBenchmarkResult> ordered = BenchmarkResults
+            .OrderByDescending(r => r.Stats.AggregatedFrameRate(Weights[0]))
+            .ThenByDescending(r => r.Stats.Average)
+            .ToList();
         string[] allColors = EChartOptions.MetricColors(Theme.IsDarkMode);
 
         // A cor fica presa à métrica, não à posição, para não mudar quando outra métrica some.
